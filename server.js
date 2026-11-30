@@ -432,6 +432,13 @@ route('GET', '/api/history', ({ url }) => {
   const q = url.searchParams;
   return { items: history.query({ dev: q.get('dev') || '', k: q.get('k') || '', before: Number(q.get('before')) || 0, limit: q.get('limit'), q: q.get('q') || '' }), total: history.count() };
 });
+route('GET', '/api/devices/(\\w+)/history', ({ params, url }) => {
+  const d = cfg().devices.find((x) => x.id === params[0]);
+  if (!d) throw new HttpError(404, 'Nicht gefunden');
+  const hours = Math.max(1, Math.min(240, Number(url.searchParams.get('hours')) || 24));
+  return { id: d.id, name: d.name, type: d.type, unit: d.unit || '', hours, series: history.seriesQuery(d.id, hours),
+    events: history.query({ dev: d.id, before: 0, limit: 200 }).filter((e) => e.ts >= Date.now() - hours * 3600e3) };
+});
 route('DELETE', '/api/history', () => { history.clear(); return { ok: true }; });
 
 route('PUT', '/api/mqtt', ({ body }) => {

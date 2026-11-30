@@ -9,14 +9,90 @@ const LOCK_DE = { locked: 'verriegelt', unlocked: 'offen', unlatched: 'Falle off
 const COVER_DE = { open: 'offen', closed: 'geschlossen', opening: 'öffnet …', closing: 'schließt …', stopped: 'gestoppt' };
 
 
+// ---------- Verlauf je Gerät (langer Druck / Rechtsklick auf die Kachel) ----------
+function histChart(r) {
+  const pts = r.series || [];
+  if (pts.length < 1) return '<p class="hint">Noch keine Werte aufgezeichnet – der Verlauf füllt sich ab jetzt.</p>';
+  const binary = ['switch', 'light', 'binary'].includes(r.type);
+  const W = 600, Hh = binary ? 80 : 190, L = 40, R = 10, T = 12, B = 24;
+  const t1 = Date.now() / 1000, t0 = t1 - r.hours * 3600;
+  const x = (t) => L + ((Math.max(t, t0) - t0) / (t1 - t0)) * (W - L - R);
+  const tfmt = (t) => { const d = new Date(t * 1000); return r.hours > 30 ? d.toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit' }) : d.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' }); };
+  let g = '';
+  for (let i = 0; i <= 4; i++) { const t = t0 + ((t1 - t0) * i) / 4; g += `<text x="${x(t).toFixed(1)}" y="${Hh - 6}" font-size="10" fill="var(--muted)" text-anchor="${i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}">${tfmt(t)}</text>`; }
+  if (binary) {
+    const y0 = T, hh = Hh - T - B;
+    for (let i = 0; i < pts.length; i++) {
+      const a = x(pts[i][0]), b = i + 1 < pts.length ? x(pts[i + 1][0]) : x(t1);
+      if (pts[i][1] === 1) g += `<rect x="${a.toFixed(1)}" y="${y0}" width="${Math.max(1, b - a).toFixed(1)}" height="${hh}" rx="3" fill="var(--ok,#2a2)" opacity=".75"/>`;
+    }
+    g += `<rect x="${L}" y="${y0}" width="${W - L - R}" height="${hh}" rx="3" fill="none" stroke="var(--border,#8884)"/><text x="4" y="${y0 + hh / 2 + 4}" font-size="10" fill="var(--muted)">an</text>`;
+  } else {
+    let mn = Infinity, mx = -Infinity;
+    for (const p of pts) { mn = Math.min(mn, p[1]); mx = Math.max(mx, p[1]); }
+    if (mx - mn < 0.5) { const m = (mx + mn) / 2; mn = m - 0.5; mx = m + 0.5; }
+    const pad = (mx - mn) * 0.08; mn -= pad; mx += pad;
+    const y = (v) => T + (1 - (v - mn) / (mx - mn)) * (Hh - T - B);
+    for (let i = 0; i <= 3; i++) { const v = mn + ((mx - mn) * i) / 3; g += `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--border,#8884)" stroke-dasharray="3 4"/><text x="${L - 4}" y="${(y(v) + 3).toFixed(1)}" font-size="10" fill="var(--muted)" text-anchor="end">${(Math.round(v * 10) / 10).toString().replace('.', ',')}</text>`; }
+    let d = ''; pts.forEach((p, i) => { d += `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)} `; });
+    const lastX = x(t1), lastY = y(pts[pts.length - 1][1]);
+    d += `L${lastX.toFixed(1)},${lastY.toFixed(1)}`;
+    g += `<path d="${d} L${lastX.toFixed(1)},${Hh - B} L${x(pts[0][0]).toFixed(1)},${Hh - B} Z" fill="var(--accent,#4a8cff)" opacity=".12"/><path d="${d}" fill="none" stroke="var(--accent,#4a8cff)" stroke-width="2" stroke-linejoin="round"/>`;
+  }
+  return `<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto" role="img" aria-label="Verlauf">${g}</svg>`;
+}
+
+function showHistory(d) {
+  let hours = Number(localStorage.getItem('hl_histhours')) || 24;
+  const box = h('div');
+  const bar = h('div', { class: 'row', style: 'gap:6px;margin-bottom:8px;flex-wrap:wrap' });
+  async function load() {
+    fill(bar, [[6, '6 h'], [24, '24 h'], [72, '3 Tage'], [168, '7 Tage']].map(([n, l]) => h('button', { class: 'fchip ' + (hours === n ? 'act' : ''), onclick: () => { hours = n; localStorage.setItem('hl_histhours', String(n)); load(); } }, l)));
+    fill(box, h('div', { class: 'hint' }, 'Lade …'));
+    try {
+      const r = await api('GET', `/api/devices/${d.id}/history?hours=${hours}`);
+      const chart = h('div'); chart.innerHTML = histChart(r);
+      const sum = [];
+      const nums = (r.series || []).map((p) => p[1]);
+      if (nums.length && !['switch', 'light', 'binary'].includes(r.type)) {
+        const f = (v) => String(Math.round(v * 10) / 10).replace('.', ',') + (r.unit ? ' ' + r.unit : '');
+        sum.push(h('div', { class: 'hint' }, `Min ${f(Math.min(...nums))} · Max ${f(Math.max(...nums))} · Ø ${f(nums.reduce((a, b) => a + b, 0) / nums.length)}`));
+      }
+      const ev = r.events || [];
+      fill(box, chart, ...sum, h('h4', { style: 'margin:14px 0 4px' }, 'Ereignisse'),
+        ev.length ? h('div', { style: 'max-height:32vh;overflow:auto' }, ev.map((e) => (typeof histRow === 'function' ? histRow(e) : h('div', {}, `${fmtWhen(e.ts)} ${e.a}`))))
+          : h('div', { class: 'hint' }, ['switch', 'light', 'cover', 'lock', 'event'].includes(r.type) ? 'Keine Betätigungen im Zeitraum.' : 'Sensorwerte werden oben als Kurve gezeigt.'));
+    } catch (e) { fill(box, h('div', { class: 'hint' }, e.message || 'Fehler')); }
+  }
+  modal(`${d.name}${d.room ? ' · ' + d.room : ''}`, h('div', {}, bar, box), [{ label: 'Schließen', primary: true }]);
+  load();
+}
+
+// Langer Druck (Touch/Maus) oder Rechtsklick öffnet den Verlauf; danach wird der folgende Klick verschluckt
+const LP = { fired: false };
+function longPress(el, d) {
+  let timer = null, x0 = 0, y0 = 0;
+  const cancel = () => { clearTimeout(timer); timer = null; };
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button > 0 || e.target.closest('input, button, select, a')) return;
+    x0 = e.clientX; y0 = e.clientY; cancel();
+    timer = setTimeout(() => { timer = null; LP.fired = true; setTimeout(() => { LP.fired = false; }, 700); if (navigator.vibrate) try { navigator.vibrate(15); } catch { /* egal */ } showHistory(d); }, 550);
+  });
+  el.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) cancel(); });
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, cancel);
+  el.addEventListener('contextmenu', (e) => { e.preventDefault(); cancel(); if (!e.target.closest('input, button, select, a')) showHistory(d); });
+  el.addEventListener('click', (e) => { if (LP.fired) { LP.fired = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  return el;
+}
+
 function tile(d) {
   const s = st(d.id);
   const offline = s.online === false;
-  const base = (cls, onclick, sw, ...kids) => h('div', { class: `card tile ${cls} ${offline ? 'off-line' : ''} ${d.pending ? 'pending' : ''}`, onclick: d.pending ? null : onclick },
+  const base = (cls, onclick, sw, ...kids) => (d.pending ? (x) => x : (x) => longPress(x, d))(h('div', { class: `card tile ${cls} ${offline ? 'off-line' : ''} ${d.pending ? 'pending' : ''}`, onclick: d.pending ? null : onclick },
     h('div', { class: 'top' }, h('span', { class: 'ico' }, d.driver === 'dew' ? '💧' : (ICON[d.type] || '')),
       s.battery != null || s.batteryState ? h('span', { class: 'bat' + ((s.battery != null && s.battery <= 20) || s.batteryState === 'niedrig' ? ' low' : ''), title: 'Batterie' }, '🔋 ' + (s.battery != null ? s.battery + ' %' : s.batteryState)) : null,
       sw ? h('span', { class: 'sw' }) : null),
-    h('div', { class: 'name', title: d.name }, d.name), ...kids);
+    h('div', { class: 'name', title: d.name }, d.name), ...kids));
   if (d.pending) {
     return base('', null, false, h('div', { class: 'sub' }, '⚠ nicht verbunden'), h('div', { class: 'sub', title: d.note || '' }, d.note ? d.note.slice(0, 48) : ''));
   }

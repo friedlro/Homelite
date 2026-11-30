@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.34.0
+
+- Verlauf je Gerät: langer Druck (Touch/Maus) oder Rechtsklick auf eine Gerätekachel im Dashboard öffnet den Verlauf – Kurve für Sensoren und Thermostate, Ein/Aus-Leiste für Schalter, Lichter und Binärsensoren, dazu die Ereignisse (wer/was hat geschaltet). Zeitraum 6 h / 24 h / 3 Tage / 7 Tage.
+- Werte werden ab dem Update aufgezeichnet (10 Tage, wertgleiche Punkte werden zusammengefasst); frühere Werte gibt es nicht.
+
 ## 1.33.0
 
 - Geräte-Seite übersichtlicher: Gruppen-Reiter (Zigbee, Shelly, Tasmota, MQTT, Plugins …) alphabetisch, Geräte alphabetisch sortiert (umschaltbar auf „Neueste zuerst“).
