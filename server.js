@@ -71,7 +71,8 @@ async function notify(title, message) {
 
 // Automations-Aktion „Leapmotor“: läuft über das Plugin „leapmotor“ (api.expose)
 const pluginCar = { command: async (name) => { const p = plugins.useExposed('leapmotor'); if (!p) throw new Error('Plugin „Leapmotor“ ist nicht installiert oder nicht aktiv'); return p.command(name); } };
-const engine = createEngine({ store, devices, presence, heating, car: pluginCar, notify, log });
+const engine = createEngine({ store, devices, presence, heating, car: pluginCar, notify, log,
+  restart: () => { if (!updater.underSystemd()) throw new Error('HomeLite läuft nicht unter systemd – Neustart nicht möglich'); setTimeout(() => shutdown(), 1000); } });
 const createHistory = require('./lib/history');
 const history = createHistory({ store, devices, sse });
 devices.history = history;

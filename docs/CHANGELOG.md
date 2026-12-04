@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.35.0
+
+- Neue Automations-Aktion „HomeLite neu starten“ (z. B. täglich um 03:00). Läuft HomeLite unter systemd, startet es von selbst wieder; direkt nach einem Start (unter 3 Minuten) wird der Befehl ignoriert, damit keine Neustart-Schleife entsteht.
+
 ## 1.34.0
 
 - Verlauf je Gerät: langer Druck (Touch/Maus) oder Rechtsklick auf eine Gerätekachel im Dashboard öffnet den Verlauf – Kurve für Sensoren und Thermostate, Ein/Aus-Leiste für Schalter, Lichter und Binärsensoren, dazu die Ereignisse (wer/was hat geschaltet). Zeitraum 6 h / 24 h / 3 Tage / 7 Tage.

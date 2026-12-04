@@ -39,6 +39,7 @@ const ACT = {
   heating: { label: 'Heizung', f: [['room', 'Raum (leer = alle)', 'hroom'], ['mode', 'Modus', 'select', { auto: 'Auto', comfort: 'Komfort', eco: 'Absenkung', off: 'Aus / Frostschutz', boost: 'Boost (nur Raum)' }], ['temp', 'Temperatur (Boost)', 'number'], ['minutes', 'Dauer in Min. (0 = dauerhaft)', 'number']] },
   car: { label: 'Leapmotor (Plugin)', f: [['command', 'Befehl', 'carcmd']] },
   mqtt: { label: 'MQTT senden', f: [['topic', 'Topic', 'text'], ['payload', 'Payload', 'text']] },
+  restart: { label: 'HomeLite neu starten', f: [] },
   http: { label: 'HTTP-Aufruf', f: [['url', 'URL', 'text'], ['method', 'Methode', 'select', { GET: 'GET', POST: 'POST' }], ['body', 'Body (JSON, nur POST)', 'text']] },
 };
 
