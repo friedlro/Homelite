@@ -274,6 +274,7 @@ function shellyFwSection(el) {
 
 // ---------- System (Neustart) ----------
 async function systemSection(el) {
+  setTimeout(() => { const b = document.getElementById('wdbox'); if (b) watchdogDraw(b); }, 0);
   const box = h('div', { class: 'card' });
   el.append(h('h2', {}, 'System'), box);
   let info = {};
@@ -295,8 +296,19 @@ async function systemSection(el) {
         h('label', { style: 'display:flex;align-items:center;gap:8px' }, en, h('b', {}, 'HomeLite täglich neu starten um')), at,
         h('button', { class: 'sm', onclick: () => api('PUT', '/api/system/schedule', { restartEnabled: en.checked, restartAt: at.value || '03:00' }).then(() => toast(en.checked ? `Täglicher Neustart um ${at.value || '03:00'} gespeichert` : 'Täglicher Neustart aus')).catch(fail) }, 'Speichern'));
     })(),
+    h('div', { id: 'wdbox', style: 'margin-top:16px' }),
     info.systemd === false ? h('p', { class: 'hint' }, 'HomeLite läuft nicht unter systemd – „HomeLite neu starten“ ist dann nicht möglich; bitte manuell neu starten.') : null,
     info.root === false ? h('p', { class: 'hint' }, 'HomeLite läuft ohne Root-Rechte. Für „Server neu starten“ ist ein sudoers-Eintrag nötig (siehe README).') : null);
+}
+
+async function watchdogDraw(box) {
+  let w; try { w = await api('GET', '/api/watchdog'); } catch { return; }
+  const when = (t) => new Date(t).toLocaleString('de-AT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  fill(box,
+    h('b', {}, 'Wächter'),
+    h('p', { class: 'hint', style: 'margin:4px 0 8px' }, `Prüft jede Minute HomeLite und alle Erweiterungen und startet bei Störungen automatisch neu. Speicher ${w.core.rssMb} MB${w.core.freeMb != null ? ' · Datenträger frei ' + w.core.freeMb + ' MB' : ''}${w.grace ? ' · startet gerade (Prüfung beginnt nach 2 min)' : ''}`),
+    ...(w.plugins.length ? w.plugins.map((p) => h('div', { class: 'row', style: 'gap:8px' }, h('span', {}, p.ok ? '✅' : '⚠️'), h('b', {}, p.name), h('span', { class: 'hint' }, p.msg))) : [h('p', { class: 'hint' }, 'Keine aktive Erweiterung.')]),
+    w.events.length ? h('details', { style: 'margin-top:8px' }, h('summary', {}, `Letzte Ereignisse (${w.events.length})`), ...w.events.map((e) => h('div', { class: 'hint' }, `${when(e.ts)} – ${e.text}`))) : null);
 }
 
 // ---------- KI-Zugriff (MCP) ----------

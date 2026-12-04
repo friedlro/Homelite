@@ -71,13 +71,14 @@ module.exports = (api) => {
       if (pid > 1 && /bridge\.py/.test(fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8')) && fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes('zigbee')) { process.kill(pid, 'SIGKILL'); api.log('warn', `Alte Zigbee-Brücke (PID ${pid}) beendet`); }
     } catch { /* Prozess existiert nicht mehr */ }
   }
+  let lastHealth = 0, badSince = 0;
   function spawnBridge() {
     if (proc) return;
     killStale();
     const py = hasVenv() ? vpy() : '';
     if (!py) { st = { ...st, state: 'noenv', msg: 'Python-Umgebung fehlt – „Installieren“ drücken' }; push(); return; }
     const p = spawn(py, [path.join(__dirname, 'bridge.py')], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONWARNINGS: 'ignore' } });
-    proc = p; stopping = false;
+    proc = p; stopping = false; lastHealth = Date.now();
     try { fs.writeFileSync(path.join(ddir(), 'bridge.pid'), String(p.pid)); } catch { /* egal */ }
     rl = readline.createInterface({ input: p.stdout });
     rl.on('line', (line) => {
@@ -147,7 +148,7 @@ module.exports = (api) => {
       case 'state': onState(m); break;
       case 'button': onButton(m.ieee, m.uid, m.type, m.attrs); break;
       case 'zha_event': onZhaEvent(m.ieee, m.data || {}); break;
-      case 'health': for (const h of m.devices || []) { const d = devs.get(h.ieee); if (!d) continue; const was = d.available; Object.assign(d, { lqi: h.lqi, rssi: h.rssi, available: h.available, last_seen: h.last_seen }); if (was !== h.available) availability(d); lqiState(d); luxState(d, h.lux); } break;
+      case 'health': lastHealth = Date.now(); for (const h of m.devices || []) { const d = devs.get(h.ieee); if (!d) continue; const was = d.available; Object.assign(d, { lqi: h.lqi, rssi: h.rssi, available: h.available, last_seen: h.last_seen }); if (was !== h.available) availability(d); lqiState(d); luxState(d, h.lux); } break;
       default: break;
     }
     if (m.event !== 'state') push(); else pushSoon();
@@ -652,5 +653,13 @@ module.exports = (api) => {
   } catch { /* MCP nicht verfügbar */ }
 
   api.after(() => { connect().catch((e) => api.log('warn', e.message)); }, 1500);
-  return { stop() { shutdown(); clearTimeout(restartT); } };
+  // Gesundheitsprüfung für den HomeLite-Wächter: Brücke läuft, Dongle verbunden, Lebenszeichen vorhanden
+  function health() {
+    if (st.state === 'noenv' || st.state === 'config') return { ok: true, msg: st.msg }; // Benutzer muss eingreifen – Neustart hilft nicht
+    if (st.state === 'error' || st.state === 'starting' || !proc) { badSince = badSince || Date.now(); return Date.now() - badSince > 5 * 60e3 ? { ok: false, msg: `Zigbee-Brücke: ${st.msg || st.state}` } : { ok: true }; }
+    badSince = 0;
+    if (lastHealth && Date.now() - lastHealth > 10 * 60e3) return { ok: false, msg: 'Zigbee-Brücke meldet sich seit über 10 min nicht' };
+    return { ok: true };
+  }
+  return { stop() { shutdown(); clearTimeout(restartT); }, health };
 };

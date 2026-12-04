@@ -82,6 +82,8 @@ const importer = require('./lib/importer')({ store, devices, log });
 const updater = require('./lib/updater')({ store, log, notify: (t, m) => notify(t, m) });
 const plugins = require('./lib/plugins')({ store, devices, engine, sse, log, notify, coreVersion: () => updater.version(), getMcp: () => mcp });
 devices.plugins = plugins;
+const watchdog = require('./lib/watchdog')({ store, plugins, devices, log, notify: (t, m) => notify(t, m), underSystemd: () => updater.underSystemd(),
+  restartCore: () => { setTimeout(() => shutdown(), 1000); }, dataPath: __dirname });
 const createEnergy = require('./lib/energy');
 const victronTemplate = require('./lib/victron').template;
 const ecowitt = require('./lib/ecowitt')({ store, devices, log, onStatus: () => sse({ t: 'ecowitt', ecowitt: ecowitt.status() }) });
@@ -508,6 +510,7 @@ route('GET', '/api/discovery', () => devices.discovery());
 route('POST', '/api/discovery/scan', () => { devices.requestStates(); return { ok: true }; });
 // Plugins (ohne Systemupdate nachinstallierbar)
 route('GET', '/api/plugins', () => plugins.snapshot());
+route('GET', '/api/watchdog', () => watchdog.snapshot());
 route('POST', '/api/plugins/upload', async ({ body }) => plugins.install(Buffer.from(String(body.data || ''), 'base64')));
 route('POST', '/api/plugins/catalog', async ({ body }) => plugins.catalog({ refresh: !!(body && body.refresh) }));
 route('POST', '/api/plugins/catalog-install', async ({ body }) => plugins.catalogInstall(str(body.id, 40)));

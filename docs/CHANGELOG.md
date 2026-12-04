@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.36.0
+
+- Wächter: HomeLite überwacht sich selbst und jede Erweiterung jede Minute. Erweiterung nicht gestartet, eigene Gesundheitsprüfung (health) schlägt fehl oder alle ihre Geräte sind über 10 min offline → nach 3 Prüfungen in Folge wird sie automatisch neu gestartet (max. 3× pro Stunde, danach Meldung „dauerhaft gestört“) und du bekommst eine Benachrichtigung.
+- HomeLite selbst: Blockade des Programms (>5 s), Arbeitsspeicher über 1,5 GB (Neustart unter systemd) und fast voller Datenträger werden erkannt und gemeldet.
+- Einstellungen → System: Anzeige „Wächter“ mit Zustand je Erweiterung und den letzten Ereignissen.
+- Plugin-API: Erweiterungen können optional `health()` liefern → `{ ok, msg }`.
+
 ## 1.35.1
 
 - Dashboard bleibt aktuell: Die Live-Verbindung sendet alle 20 s ein Lebenszeichen; die Oberfläche erkennt tote Verbindungen (Handy im Hintergrund, WLAN-Wechsel, Neustart) und lädt den Zustand dann komplett neu. Beim Zurückkehren in die App wird sofort aktualisiert.
