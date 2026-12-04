@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.35.1
+
+- Dashboard bleibt aktuell: Die Live-Verbindung sendet alle 20 s ein Lebenszeichen; die Oberfläche erkennt tote Verbindungen (Handy im Hintergrund, WLAN-Wechsel, Neustart) und lädt den Zustand dann komplett neu. Beim Zurückkehren in die App wird sofort aktualisiert.
+
 ## 1.35.0
 
 - Einstellungen → System: „HomeLite täglich neu starten um …“ – Uhrzeit frei wählbar, einmal pro Tag, nie direkt nach einem Start.

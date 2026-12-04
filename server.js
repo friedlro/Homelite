@@ -23,6 +23,8 @@ const cfg = () => store.cfg;
 // ---------- Log + SSE ----------
 const logs = [];
 const clients = new Set();
+// Lebenszeichen für die Live-Verbindung: die Oberfläche erkennt damit tote Verbindungen (Handy im Hintergrund, WLAN-Wechsel, Neustart)
+setInterval(() => { for (const r of clients) { try { r.write(': ping\n\n'); } catch { /* wird beim Schließen entfernt */ } } }, 20000);
 function sse(obj) {
   const data = `data: ${JSON.stringify(obj)}\n\n`;
   for (const r of clients) r.write(data);
@@ -1217,6 +1219,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', ...SEC });
       res.write('retry: 3000\n\n');
       clients.add(res);
+      try { req.socket.setKeepAlive(true, 20000); req.socket.setNoDelay(true); } catch { /* egal */ }
       req.on('close', () => clients.delete(res));
       return undefined;
     }

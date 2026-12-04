@@ -194,11 +194,16 @@ function live() {
 }
 
 // ---------- Live-Verbindung ----------
-let es = null;
+let es = null, esOpened = false, esLast = 0, esDog = null;
 function connect() {
   if (es) es.close();
+  esOpened = false;
   es = new EventSource('/api/events');
+  esLast = Date.now();
+  // Nach (Wieder-)Verbindung den kompletten Zustand neu laden – in der Zwischenzeit verpasste Änderungen sonst nie sichtbar
+  es.onopen = () => { esLast = Date.now(); if (esOpened) reload().catch(() => {}); esOpened = true; };
   es.onmessage = (m) => {
+    esLast = Date.now();
     let d;
     try { d = JSON.parse(m.data); } catch { return; }
     if (!S) return;
@@ -226,7 +231,12 @@ function connect() {
     live();
   };
   es.onerror = () => { if (es.readyState === 2) setTimeout(boot, 3000); };
+  // Wächter: kommt länger als 70 s nichts (auch kein Ping), ist die Verbindung tot → neu aufbauen
+  clearInterval(esDog);
+  esDog = setInterval(() => { if (S && Date.now() - esLast > 70000) { esLast = Date.now(); connect(); reload().catch(() => {}); } }, 15000);
 }
+// Kommt die Seite aus dem Hintergrund zurück (Handy/Tablet), sofort frisch laden
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S && es && Date.now() - esLast > 25000) { connect(); reload().catch(() => {}); } });
 
 const logLine = (e) => h('div', { class: e.level }, `${new Date(e.ts).toLocaleTimeString('de-AT')}  ${e.msg}`);
 
