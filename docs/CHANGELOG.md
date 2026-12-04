@@ -2,6 +2,7 @@
 
 ## 1.35.0
 
+- Einstellungen → System: „HomeLite täglich neu starten um …“ – Uhrzeit frei wählbar, einmal pro Tag, nie direkt nach einem Start.
 - Neue Automations-Aktion „HomeLite neu starten“ (z. B. täglich um 03:00). Läuft HomeLite unter systemd, startet es von selbst wieder; direkt nach einem Start (unter 3 Minuten) wird der Befehl ignoriert, damit keine Neustart-Schleife entsteht.
 
 ## 1.34.0

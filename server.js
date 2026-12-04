@@ -965,7 +965,30 @@ route('PUT', '/api/mcp', ({ body }) => {
 const os = require('os');
 const { execFile } = require('child_process');
 const tryExec = (cmd, args) => new Promise((resolve) => { execFile(cmd, args, { timeout: 8000 }, (e) => resolve(e ? e.message : null)); });
-route('GET', '/api/system', () => ({ host: os.hostname(), uptime: os.uptime(), proc: process.uptime(), node: process.version, systemd: updater.underSystemd(), root: typeof process.getuid === 'function' ? process.getuid() === 0 : null }));
+route('GET', '/api/system', () => ({ host: os.hostname(), uptime: os.uptime(), proc: process.uptime(), node: process.version, systemd: updater.underSystemd(), restartEnabled: !!cfg().system.restartEnabled, restartAt: cfg().system.restartAt || '03:00', root: typeof process.getuid === 'function' ? process.getuid() === 0 : null }));
+route('PUT', '/api/system/schedule', ({ body }) => {
+  const at = String(body.restartAt || '03:00');
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(at)) throw bad('Uhrzeit im Format HH:MM angeben');
+  if (body.restartEnabled && !updater.underSystemd()) throw bad('HomeLite läuft nicht unter systemd – ein automatischer Neustart ist nicht möglich.');
+  cfg().system = { restartEnabled: !!body.restartEnabled, restartAt: at };
+  store.save();
+  log('info', body.restartEnabled ? `Täglicher Neustart um ${at} aktiviert` : 'Täglicher Neustart deaktiviert');
+  return { ok: true, restartEnabled: cfg().system.restartEnabled, restartAt: at };
+});
+// Täglicher Neustart zur eingestellten Uhrzeit (einmal pro Tag; nie direkt nach einem Start)
+setInterval(() => {
+  try {
+    const sy = cfg().system || {};
+    if (!sy.restartEnabled || process.uptime() < 180 || !updater.underSystemd()) return;
+    const n = new Date();
+    const hm = `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`;
+    const day = n.toDateString();
+    if (hm !== (sy.restartAt || '03:00') || store.kvGet('restart:last') === day) return;
+    store.kvSet('restart:last', day);
+    log('info', `Täglicher Neustart (${hm})`);
+    setTimeout(() => shutdown(), 1500);
+  } catch { /* ignorieren */ }
+}, 20000);
 route('POST', '/api/system/restart', () => {
   const sd = updater.underSystemd();
   if (!sd) throw bad('HomeLite läuft nicht unter systemd – ein automatischer Neustart ist nicht möglich. Bitte manuell neu starten (z. B. „systemctl restart homelite“).');

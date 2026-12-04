@@ -288,6 +288,13 @@ async function systemSection(el) {
         modal('Server neu starten', h('div', {}, h('p', { style: 'margin-top:0' }, `Der komplette Server „${info.host || ''}“ wird neu gestartet. HomeLite und alle Dienste sind danach einige Minuten nicht erreichbar.`), fld('Zur Bestätigung Passwort eingeben', pw)),
           [{ label: 'Abbrechen' }, { label: 'Server neu starten', danger: true, onClick: async () => { const r = await api('POST', '/api/system/reboot', { password: pw.value }); setTimeout(() => waitForRestart(r), 200); } }]);
       } }, '⏻ Server neu starten')),
+    (() => {
+      const en = h('input', { type: 'checkbox', checked: !!info.restartEnabled });
+      const at = h('input', { type: 'time', value: info.restartAt || '03:00', style: 'width:auto' });
+      return h('div', { class: 'row', style: 'margin-top:14px;gap:12px;flex-wrap:wrap;align-items:center' },
+        h('label', { style: 'display:flex;align-items:center;gap:8px' }, en, h('b', {}, 'HomeLite täglich neu starten um')), at,
+        h('button', { class: 'sm', onclick: () => api('PUT', '/api/system/schedule', { restartEnabled: en.checked, restartAt: at.value || '03:00' }).then(() => toast(en.checked ? `Täglicher Neustart um ${at.value || '03:00'} gespeichert` : 'Täglicher Neustart aus')).catch(fail) }, 'Speichern'));
+    })(),
     info.systemd === false ? h('p', { class: 'hint' }, 'HomeLite läuft nicht unter systemd – „HomeLite neu starten“ ist dann nicht möglich; bitte manuell neu starten.') : null,
     info.root === false ? h('p', { class: 'hint' }, 'HomeLite läuft ohne Root-Rechte. Für „Server neu starten“ ist ein sudoers-Eintrag nötig (siehe README).') : null);
 }
