@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.36.1
+
+- Behoben: HomeLite war alle paar Minuten 5–9 Sekunden nicht ansprechbar. Ursache war das Speichern der Verlaufswerte (je Gerät ein eigener Datenbank-Schreibvorgang mit Datenträger-Sync, alle 5 min); es wird jetzt in einem einzigen Vorgang geschrieben.
+
 ## 1.36.0
 
 - Wächter: HomeLite überwacht sich selbst und jede Erweiterung jede Minute. Erweiterung nicht gestartet, eigene Gesundheitsprüfung (health) schlägt fehl oder alle ihre Geräte sind über 10 min offline → nach 3 Prüfungen in Folge wird sie automatisch neu gestartet (max. 3× pro Stunde, danach Meldung „dauerhaft gestört“) und du bekommst eine Benachrichtigung.
