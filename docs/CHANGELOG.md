@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.36.2
+
+- Behoben: HomeLite war um Mitternacht bis zu 26 s nicht ansprechbar. Ursache: Der Datenträger des Servers ist täglich ca. 00:00–00:10 extrem langsam (Zugriffszeit 140–200 ms statt 6 ms, vermutlich Sicherung oder Last auf dem VM-Host), und jeder Datenbank-Schreibvorgang wartete auf den Datenträger. Die Datenbank läuft jetzt im WAL-Modus (synchronous=NORMAL): Schreibvorgänge warten nicht mehr auf jeden einzelnen Sync. Bei Stromausfall können höchstens die letzten Sekunden fehlen, die Datenbank bleibt konsistent.
+
 ## 1.36.1
 
 - Behoben: HomeLite war alle paar Minuten 5–9 Sekunden nicht ansprechbar. Ursache war das Speichern der Verlaufswerte (je Gerät ein eigener Datenbank-Schreibvorgang mit Datenträger-Sync, alle 5 min); es wird jetzt in einem einzigen Vorgang geschrieben.
