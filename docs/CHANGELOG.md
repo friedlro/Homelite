@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.36.4
+
+- Wächter stellt Automationen selbst um: Bekommt ein Zigbee-/Plugin-Gerät beim erneuten Anlernen oder Neuanlegen eine neue ID, werden alle Automationen automatisch auf das Nachfolgegerät (gleiches Plugin und gleicher Schlüssel, sonst gleicher Name) umgestellt. Änderung steht im Wächter-Protokoll, dazu eine Benachrichtigung. Nur Geräte, die HomeLite ab diesem Update kennt, können zugeordnet werden; alles andere meldet der Wächter weiterhin als „gelöschtes Gerät“.
+
 ## 1.36.3
 
 - Wächter: erkennt Automationen, die auf gelöschte Geräte zeigen (passiert z. B. wenn ein Zigbee-Gerät neu angelernt wird und neue Geräte-IDs bekommt – die Automation läuft dann still nie). Meldung in Einstellungen → System → Wächter und als Benachrichtigung (max. 1× pro Tag).
