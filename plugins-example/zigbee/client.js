@@ -158,13 +158,151 @@
     return h('div', { class: 'card', style: 'margin:8px 0' }, h('div', { class: 'row sb' }, h('b', {}, '⚙ Einstellungen'), h('button', { class: 'sm', onclick: () => { cfOpen = !cfOpen; if (cfOpen && !CF) loadCfg().then(draw); draw(); } }, cfOpen ? 'Schließen' : 'Bearbeiten')), body);
   }
 
+  // ---- Mesh-Karte ----
+  let MESH = null, meshOpen = false, meshBusy = false, meshAll = false, meshSel = '';
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const sv = (tag, a = {}, ...kids) => {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const [k, v] of Object.entries(a)) { if (v === null || v === undefined || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); }
+    for (const c of kids.flat()) { if (c === null || c === undefined || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(String(c))); }
+    return e;
+  };
+  const lqiColor = (v, ok) => (ok === false || v === null || v === undefined ? '#8a8f98' : v >= 100 ? '#2e9d5a' : v >= 50 ? '#e0a020' : '#d04040');
+
+  // Baum + Position aller Geräte berechnen (reine Funktion, ohne DOM)
+  function meshLayout(devices, mesh) {
+    const R = 190;
+    const nodes = new Map();
+    nodes.set(mesh.coord, { id: mesh.coord, name: 'Dongle', kind: 'coord', lqi: null, ok: true });
+    for (const d of devices) nodes.set(d.ieee, { id: d.ieee, name: d.name, kind: /end/i.test(String(d.type)) ? 'end' : 'router', lqi: d.lqi, ok: d.available !== false, dev: d });
+    const best = new Map(); // "a|b" -> beste LQI in irgendeiner Richtung
+    const kids = new Map(); // Eltern -> Kinder laut Nachbartabelle des Elternteils
+    for (const l of mesh.links) {
+      if (!nodes.has(l.from) || !nodes.has(l.to) || l.from === l.to) continue;
+      const k = [l.from, l.to].sort().join('|');
+      best.set(k, Math.max(best.get(k) || 0, l.lqi));
+      if (l.rel === 1) { const a = kids.get(l.to) || []; a.push({ p: l.from, lqi: l.lqi }); kids.set(l.to, a); }
+      if (l.rel === 0) { const a = kids.get(l.from) || []; a.push({ p: l.to, lqi: l.lqi }); kids.set(l.from, a); }
+    }
+    const lq = (a, b) => best.get([a, b].sort().join('|')) || 0;
+    // Router-Baum: Breitensuche ab dem Dongle über Router-Verbindungen, bei gleicher Tiefe gewinnt die beste LQI
+    const parent = new Map(), depth = new Map([[mesh.coord, 0]]);
+    let frontier = [mesh.coord];
+    while (frontier.length) {
+      const next = new Map();
+      for (const a of frontier) for (const [k, v] of best) {
+        const [x, y] = k.split('|'); const b = x === a ? y : y === a ? x : null;
+        if (!b || depth.has(b) || nodes.get(b).kind !== 'router' || v < 1) continue;
+        if (!next.has(b) || v > next.get(b).v) next.set(b, { p: a, v });
+      }
+      for (const [b, o] of next) { parent.set(b, o.p); depth.set(b, depth.get(o.p) + 1); }
+      frontier = [...next.keys()];
+    }
+    // Endgeräte hängen am Elternteil laut Nachbartabelle (Router bzw. Dongle)
+    for (const n of nodes.values()) {
+      if (n.kind !== 'end') continue;
+      const c = (kids.get(n.id) || []).filter((x) => depth.has(x.p)).sort((a, b) => b.lqi - a.lqi)[0];
+      if (c) { parent.set(n.id, c.p); depth.set(n.id, depth.get(c.p) + 1); }
+    }
+    const children = new Map();
+    for (const [c, p] of parent) { const a = children.get(p) || []; a.push(c); children.set(p, a); }
+    for (const a of children.values()) a.sort((x, y) => nodes.get(x).name.localeCompare(nodes.get(y).name));
+    const leaves = (id) => { const c = children.get(id) || []; return c.length ? c.reduce((s, x) => s + leaves(x), 0) : 1; };
+    const maxD = Math.max(1, ...depth.values());
+    const place = (id, a0, a1) => {
+      const n = nodes.get(id), r = (depth.get(id) || 0) * R, am = (a0 + a1) / 2;
+      n.x = r * Math.cos(am); n.y = r * Math.sin(am); n.depth = depth.get(id);
+      const c = children.get(id) || [], tot = leaves(id); let a = a0;
+      for (const k of c) { const w = (a1 - a0) * leaves(k) / tot; place(k, a, a + w); a += w; }
+    };
+    place(mesh.coord, -Math.PI / 2, 1.5 * Math.PI);
+    const free = [...nodes.values()].filter((n) => n.x === undefined);
+    const edges = [];
+    for (const [c, p] of parent) {
+      const isEnd = nodes.get(c).kind === 'end';
+      const fromParent = (kids.get(c) || []).find((x) => x.p === p);
+      edges.push({ a: p, b: c, lqi: isEnd && fromParent ? fromParent.lqi : lq(p, c), tree: true });
+    }
+    const extra = [];
+    for (const [k, v] of best) {
+      const [x, y] = k.split('|');
+      if (nodes.get(x).x === undefined || nodes.get(y).x === undefined) continue;
+      if (parent.get(x) === y || parent.get(y) === x) continue;
+      if (nodes.get(x).kind === 'end' || nodes.get(y).kind === 'end') continue;
+      extra.push({ a: x, b: y, lqi: v, tree: false });
+    }
+    return { nodes, edges, extra, free, maxD, R };
+  }
+
+  function meshSvg() {
+    const L = meshLayout(M.devices, MESH);
+    const ext = L.maxD * L.R + 110;
+    const freeH = L.free.length ? 70 + Math.ceil(L.free.length / 6) * 60 : 0;
+    const W = ext * 2, H = ext * 2 + freeH;
+    const P = (id) => L.nodes.get(id);
+    const lines = [], labels = [], dots = [];
+    const draws = meshAll ? [...L.extra, ...L.edges] : L.edges;
+    for (const e of draws) {
+      const A = P(e.a), B = P(e.b), sel = meshSel && (meshSel === e.a || meshSel === e.b);
+      lines.push(sv('line', { x1: A.x, y1: A.y, x2: B.x, y2: B.y, stroke: lqiColor(e.lqi), 'stroke-width': e.tree ? (sel ? 4 : 2.5) : 1, 'stroke-dasharray': e.tree ? null : '4 4', opacity: meshSel && !sel ? 0.25 : e.tree ? 0.9 : 0.55 }, sv('title', {}, `${A.name} ↔ ${B.name}: Verbindungs-LQI ${e.lqi}`)));
+      if (e.tree) {
+        const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
+        labels.push(sv('text', { x: mx, y: my, 'text-anchor': 'middle', 'dominant-baseline': 'middle', 'font-size': 11, fill: lqiColor(e.lqi), stroke: 'var(--card, #fff)', 'stroke-width': 3, 'paint-order': 'stroke', 'font-weight': 600 }, e.lqi));
+      }
+    }
+    const nodeSvg = (n) => {
+      const c = lqiColor(n.lqi, n.ok), sel = meshSel === n.id;
+      const shape = n.kind === 'coord' ? sv('rect', { x: n.x - 14, y: n.y - 14, width: 28, height: 28, rx: 5, fill: '#3b6fd4' })
+        : n.kind === 'router' ? sv('circle', { cx: n.x, cy: n.y, r: 14, fill: c })
+          : sv('circle', { cx: n.x, cy: n.y, r: 11, fill: 'var(--card, #fff)', stroke: c, 'stroke-width': 4 });
+      const nm = n.name.length > 18 ? n.name.slice(0, 17) + '…' : n.name;
+      return sv('g', { style: 'cursor:pointer', onclick: () => { meshSel = meshSel === n.id ? '' : n.id; drawMesh(); }, opacity: meshSel && !sel && !draws.some((e) => (e.a === meshSel && e.b === n.id) || (e.b === meshSel && e.a === n.id)) ? 0.45 : 1 },
+        sv('title', {}, `${n.name}${n.dev ? `\n${n.dev.manufacturer || ''} ${n.dev.model || ''}\nIEEE ${n.id}\nLQI ${n.lqi ?? '–'}${n.ok ? '' : ' (nicht erreichbar)'}` : ''}`),
+        sel ? sv('circle', { cx: n.x, cy: n.y, r: 21, fill: 'none', stroke: '#3b6fd4', 'stroke-width': 2 }) : null, shape,
+        n.kind !== 'coord' ? sv('text', { x: n.x, y: n.y + 4, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700, fill: n.kind === 'router' ? '#fff' : c }, n.lqi ?? '–') : null,
+        sv('text', { x: n.x, y: n.y + 30, 'text-anchor': 'middle', 'font-size': 13, fill: 'currentColor', stroke: 'var(--card, #fff)', 'stroke-width': 3, 'paint-order': 'stroke' }, nm),
+        n.kind !== 'coord' ? sv('text', { x: n.x, y: n.y + 44, 'text-anchor': 'middle', 'font-size': 11, fill: c, 'font-weight': 700, stroke: 'var(--card, #fff)', 'stroke-width': 3, 'paint-order': 'stroke' }, n.ok ? 'LQI ' + (n.lqi ?? '–') : 'offline') : null);
+    };
+    for (const n of L.nodes.values()) if (n.x !== undefined) dots.push(nodeSvg(n));
+    L.free.forEach((n, i) => { n.x = -ext + 70 + (i % 6) * ((ext * 2 - 140) / 5 || 1); n.y = ext + 50 + Math.floor(i / 6) * 60; dots.push(nodeSvg(n)); });
+    const note = L.free.length ? sv('text', { x: -ext + 10, y: ext + 14, 'font-size': 12, fill: 'currentColor', opacity: 0.7 }, 'Ohne bekannte Verbindung (noch nicht gescannt, schlafend oder offline):') : null;
+    return sv('svg', { viewBox: `${-ext} ${-ext} ${W} ${H}`, width: '100%', style: 'max-height:78vh;background:transparent;font-family:inherit;color:inherit' },
+      ...[1, 2, 3, 4].filter((i) => i <= L.maxD).map((i) => sv('circle', { cx: 0, cy: 0, r: i * L.R, fill: 'none', stroke: 'currentColor', opacity: 0.08, 'stroke-dasharray': '3 6' })),
+      lines, labels, note, dots);
+  }
+
+  function meshLoad(refresh) {
+    meshBusy = true; drawMesh();
+    return call('POST', 'mesh', { refresh: !!refresh }).then((r) => { MESH = r; if (refresh) toast('Karte aktualisiert'); }).catch(fail).finally(() => { meshBusy = false; drawMesh(); });
+  }
+  function drawMesh() { const n = document.getElementById('zg-mesh'); if (n) fill(n, meshBody()); }
+  function meshBody() {
+    if (meshBusy && !MESH) return h('div', { class: 'hint', style: 'margin:8px 0' }, 'Lade Mesh-Karte …');
+    if (!MESH) return h('div', { class: 'hint', style: 'margin:8px 0' }, M.status === 'online' ? 'Keine Daten.' : 'Erst den Dongle verbinden.');
+    const sel = meshSel && M.devices.find((d) => d.ieee === meshSel);
+    return h('div', {},
+      h('div', { class: 'row', style: 'gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0' },
+        h('button', { class: 'sm', disabled: meshBusy, onclick: () => { toast('Netz wird neu eingelesen – kann bis zu 2 Minuten dauern …'); meshLoad(true); } }, meshBusy ? 'Scanne …' : '↻ Neu scannen'),
+        h('label', { class: 'row', style: 'gap:6px;align-items:center' }, h('input', { type: 'checkbox', checked: meshAll, onchange: (e) => { meshAll = e.target.checked; drawMesh(); } }), 'Alle Router-Verbindungen (gestrichelt)'),
+        h('span', { class: 'hint' }, '■ Dongle · ● Router · ○ Batteriegerät · Zahl im Kreis und „LQI“ = Signalqualität des Geräts · Zahl auf der Linie = Verbindung zum übergeordneten Gerät')),
+      h('div', { class: 'row', style: 'gap:12px;flex-wrap:wrap;font-size:.85em;margin-bottom:4px' },
+        [['#2e9d5a', 'gut (≥ 100)'], ['#e0a020', 'mittel (50–99)'], ['#d04040', 'schwach (< 50)'], ['#8a8f98', 'offline']].map(([c, t]) => h('span', {}, h('span', { style: `display:inline-block;width:10px;height:10px;border-radius:50%;background:${c};margin-right:4px` }), t))),
+      sel ? h('div', { class: 'hint' }, `${sel.name}: LQI ${sel.lqi ?? '–'} · ${sel.manufacturer || ''} ${sel.model || ''} · zuletzt gesehen ${ago(sel.last_seen)}`) : null,
+      meshSvg());
+  }
+  function meshCard() {
+    return h('details', { class: 'card', style: 'padding:10px;margin:8px 0', open: meshOpen, ontoggle: (e) => { meshOpen = e.target.open; if (meshOpen && !MESH && !meshBusy) meshLoad(false); } },
+      h('summary', { style: 'cursor:pointer' }, h('b', {}, '🕸 Mesh-Karte'), ' ', h('span', { class: 'hint' }, 'Wer hängt an wem – mit Signalqualität (LQI)')),
+      h('div', { id: 'zg-mesh' }, meshOpen ? meshBody() : null));
+  }
+
   function draw() {
     const el = box(); if (!el || !M) return;
     const list = M.devices.filter((d) => !fl || (d.name + ' ' + d.model + ' ' + d.manufacturer + ' ' + d.ieee).toLowerCase().includes(fl.toLowerCase()));
     const filt = h('input', { placeholder: 'Geräte filtern …', value: fl, style: 'max-width:240px', oninput: (e) => { fl = e.target.value; const pos = e.target.selectionStart; draw(); const n = box().querySelector('input[placeholder^="Geräte"]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } } });
     fill(el,
       h('div', { class: 'hint' }, 'Zigbee direkt über den ZHA-Kern – ohne Zigbee2MQTT. Einstellungen (Anschluss, Funkchip, Kanal …) unten bei „⚙ Einstellungen“.'),
-      envCard(), dongleCard(), settingsCard(), joinCard(),
+      envCard(), dongleCard(), settingsCard(), joinCard(), meshCard(),
       h('div', { class: 'row sb', style: 'margin-top:6px;gap:8px;flex-wrap:wrap' }, h('b', {}, `Geräte (${M.devices.length})`), h('div', { class: 'row', style: 'gap:8px' }, M.devices.length > 6 ? filt : null, h('button', { class: 'sm', disabled: M.status !== 'online', onclick: (e) => { e.target.disabled = true; e.target.textContent = 'Frage ab …'; call('POST', 'pollall', {}).then((r) => toast(`Abgefragt: ${r.polled} Werte${r.failed ? ', ' + r.failed + ' ohne Antwort' : ''}${r.skipped ? ', ' + r.skipped + ' Geräte übersprungen (Batterie/offline)' : ''}`)).catch(fail).finally(() => draw()); } }, '↻ Alle jetzt abfragen'))),
       list.length ? list.map(devCard) : h('div', { class: 'hint', style: 'margin:8px 0' }, M.status === 'online' ? 'Noch keine Geräte – oben „Anlernen“ öffnen.' : 'Erst den Dongle verbinden.'),
       backupCard(),

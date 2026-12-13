@@ -528,6 +528,21 @@ class Bridge:
         if cmd == "set_channel":
             await self.gw.application_controller.move_network_to_channel(int(m["channel"]))
             return {"ok": True, "info": self.net_info()}
+        if cmd == "mesh":
+            app = self.gw.application_controller
+            if m.get("refresh"):  # Nachbartabellen aller erreichbaren Router neu einlesen (Batteriegeräte schlafen und werden übersprungen)
+                try:
+                    await asyncio.wait_for(app.topology.scan(), 170)
+                except Exception as e:  # noqa: BLE001
+                    LOG.warning("Topologie-Scan: %s", e)
+
+            def iv(x):
+                return int(getattr(x, "value", x))
+            links = []
+            for src, nbrs in list(app.topology.neighbors.items()):
+                for n in nbrs:
+                    links.append({"from": str(src), "to": str(n.ieee), "lqi": int(n.lqi), "rel": iv(n.relationship), "type": iv(n.device_type), "depth": int(n.depth)})
+            return {"ok": True, "coord": str(app.state.node_info.ieee), "links": links}
         if cmd == "scan":
             res = await self.gw.application_controller.energy_scan(channels=__import__("zigpy.types", fromlist=["Channels"]).Channels.ALL_CHANNELS, count=3, duration_exp=4)
             return {"ok": True, "scan": {str(k): int(v) for k, v in res.items()}}

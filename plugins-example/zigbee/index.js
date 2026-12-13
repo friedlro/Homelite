@@ -638,6 +638,7 @@ module.exports = (api) => {
     try { await makeBackup('vor-kanalwechsel').catch(() => {}); const r = await ask('set_channel', { channel: ch }, 120000); st.info = r.info || st.info; pushEv(`Funkkanal auf ${ch} gewechselt`); return { ok: true, info: st.info }; }
     finally { chgBusy = false; push(); }
   });
+  api.route('POST', 'mesh', async ({ body }) => { if (st.state !== 'online') throw new Error('Dongle nicht verbunden'); const r = await ask('mesh', { refresh: !!(body && body.refresh) }, 200000); return { coord: r.coord, links: r.links }; });
   api.route('POST', 'scan', async () => { if (st.state !== 'online') throw new Error('Dongle nicht verbunden'); const r = await ask('scan', {}, 120000); return { scan: r.scan }; });
   api.route('POST', 'saveconn', ({ body }) => {
     // Verbindungsdaten werden über die Plugin-Einstellungen gespeichert; diese Route löst nur den Neuverbindungsversuch aus

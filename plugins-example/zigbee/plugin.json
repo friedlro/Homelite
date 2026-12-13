@@ -1,7 +1,7 @@
 {
   "id": "zigbee",
   "name": "Zigbee (direkt, ZHA)",
-  "version": "1.5.4",
+  "version": "1.6.0",
   "description": "Eigenständiges Zigbee ohne Zigbee2MQTT: der ZHA-Kern (zigpy, bellows, zha-quirks) steuert den Funk-Dongle direkt, z. B. Sonoff Dongle Max per USB oder Netzwerk. Geräte werden automatisch angelegt (Licht, Schalter, Sensoren, Rollos, Thermostate, Schlosser, Tasten). Mit Anlernen, Kanalwechsel, Backup und echtem Restore.",
   "author": "HomeLite",
   "icon": "📡",
@@ -136,6 +136,7 @@
     }
   ],
   "changelog": {
+    "1.6.0": "Neu: Mesh-Karte auf der Seite „Zigbee direkt“ – zeigt, welches Gerät an welchem Router hängt, mit der Signalqualität (LQI) bei jedem Gerät und auf jeder Verbindung; „Neu scannen“ liest die Nachbartabellen der Router neu ein.",
     "1.5.4": "Gesundheitsprüfung für den HomeLite-Wächter: Brücke tot oder ohne Lebenszeichen → automatischer Neustart des Plugins.",
     "1.0.0": "Erste Version: eigenständige Zigbee-Anbindung über den ZHA-Kern (zigpy/bellows/zha-quirks), Sonoff Dongle Max (Netzwerk/USB), automatische Geräte, Anlernen, Kanalwechsel, Backup/Restore.",
     "1.0.1": "Backup liest keine Geräte-Kindliste mehr (Verbindungsabbruch beim Dongle Max), doppelte Neuverbindung behoben.",
