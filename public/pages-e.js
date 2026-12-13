@@ -307,6 +307,7 @@ async function watchdogDraw(box) {
   fill(box,
     h('b', {}, 'Wächter'),
     h('p', { class: 'hint', style: 'margin:4px 0 8px' }, `Prüft jede Minute HomeLite und alle Erweiterungen und startet bei Störungen automatisch neu. Speicher ${w.core.rssMb} MB${w.core.freeMb != null ? ' · Datenträger frei ' + w.core.freeMb + ' MB' : ''}${w.grace ? ' · startet gerade (Prüfung beginnt nach 2 min)' : ''}`),
+    ...(w.broken && w.broken.length ? [h('p', { class: 'hint', style: 'color:var(--bad)' }, '⚠ Automationen mit gelöschtem Gerät: ' + w.broken.map((b) => b.name).join(', '))] : []),
     ...(w.plugins.length ? w.plugins.map((p) => h('div', { class: 'row', style: 'gap:8px' }, h('span', {}, p.ok ? '✅' : '⚠️'), h('b', {}, p.name), h('span', { class: 'hint' }, p.msg))) : [h('p', { class: 'hint' }, 'Keine aktive Erweiterung.')]),
     w.events.length ? h('details', { style: 'margin-top:8px' }, h('summary', {}, `Letzte Ereignisse (${w.events.length})`), ...w.events.map((e) => h('div', { class: 'hint' }, `${when(e.ts)} – ${e.text}`))) : null);
 }

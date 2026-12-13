@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.36.3
+
+- Wächter: erkennt Automationen, die auf gelöschte Geräte zeigen (passiert z. B. wenn ein Zigbee-Gerät neu angelernt wird und neue Geräte-IDs bekommt – die Automation läuft dann still nie). Meldung in Einstellungen → System → Wächter und als Benachrichtigung (max. 1× pro Tag).
+
 ## 1.36.2
 
 - Behoben: HomeLite war um Mitternacht bis zu 26 s nicht ansprechbar. Ursache: Der Datenträger des Servers ist täglich ca. 00:00–00:10 extrem langsam (Zugriffszeit 140–200 ms statt 6 ms, vermutlich Sicherung oder Last auf dem VM-Host), und jeder Datenbank-Schreibvorgang wartete auf den Datenträger. Die Datenbank läuft jetzt im WAL-Modus (synchronous=NORMAL): Schreibvorgänge warten nicht mehr auf jeden einzelnen Sync. Bei Stromausfall können höchstens die letzten Sekunden fehlen, die Datenbank bleibt konsistent.
