@@ -274,7 +274,6 @@ function shellyFwSection(el) {
 
 // ---------- System (Neustart) ----------
 async function systemSection(el) {
-  setTimeout(() => { const b = document.getElementById('wdbox'); if (b) watchdogDraw(b); }, 0);
   const box = h('div', { class: 'card' });
   el.append(h('h2', {}, 'System'), box);
   let info = {};
@@ -299,6 +298,7 @@ async function systemSection(el) {
     h('div', { id: 'wdbox', style: 'margin-top:16px' }),
     info.systemd === false ? h('p', { class: 'hint' }, 'HomeLite läuft nicht unter systemd – „HomeLite neu starten“ ist dann nicht möglich; bitte manuell neu starten.') : null,
     info.root === false ? h('p', { class: 'hint' }, 'HomeLite läuft ohne Root-Rechte. Für „Server neu starten“ ist ein sudoers-Eintrag nötig (siehe README).') : null);
+  const wb = document.getElementById('wdbox'); if (wb) watchdogDraw(wb);
 }
 
 async function watchdogDraw(box) {
