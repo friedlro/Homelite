@@ -15,7 +15,11 @@
 #include <PubSubClient.h>
 #include <Preferences.h>
 #include <time.h>
+#if defined(PANEL_RGB)
+#include "panel_rgb.h"  // RGB-Panel (ST7701) + GT911-Touch, z. B. Guition ESP32-4848S040C_I
+#else
 #include <TFT_eSPI.h>
+#endif
 #include "config.h"
 
 // ---- Optionen mit Standardwerten (config.h oder Build-Flags überschreiben sie) ----
@@ -27,7 +31,9 @@
 #endif
 
 // ---- Touch-Variante: TFT_eSPI-intern (TOUCH_CS), eigener XPT2046-Bus (TOUCH_RAW) oder keiner ----
-#if defined(TOUCH_RAW)
+#if defined(PANEL_RGB)
+#define HAS_TOUCH 1
+#elif defined(TOUCH_RAW)
 #include <SPI.h>
 #include <XPT2046_Touchscreen.h>
 #define HAS_TOUCH 1
@@ -35,6 +41,12 @@
 #define HAS_TOUCH 1
 #else
 #define HAS_TOUCH 0
+#endif
+
+#if defined(PANEL_RGB)
+#define HAS_CAL 0  // GT911 braucht keine Kalibrierung
+#else
+#define HAS_CAL HAS_TOUCH
 #endif
 
 #define RGB(r, g, b) ((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3))
@@ -273,7 +285,7 @@ static void drawFooter() {
     tft.setTextDatum(MC_DATUM);
     tft.drawString(label, x + w / 2, FTR_Y + FTR_H / 2, 2);
   };
-  if (HAS_TOUCH) btn(KAL_X, BTN_W, "Kal.", C_OFF);
+  if (HAS_CAL) btn(KAL_X, BTN_W, "Kal.", C_OFF);
   if (layoutOk && nPages > 1) {
     if (HAS_TOUCH) {
       btn(PREV_X, BTN_W, "<", C_BTN);
@@ -380,7 +392,13 @@ static void mqttConnect() {
 // (TOUCH_RAW, 3-Punkt-Kalibrierung in dieser Datei) oder ohne Touch (nur Taster/Anzeige).
 static String calKey() { return String("cal") + ROTATION; }
 
-#if defined(TOUCH_RAW)
+#if defined(PANEL_RGB)
+// GT911 liefert fertige Bildschirmkoordinaten, eine Kalibrierung ist nicht nötig
+static void calibrateTouch() {}
+static void touchBegin() { if (!gt911Begin()) Serial.println("GT911 nicht gefunden (I2C)"); }
+static bool touchRead(int16_t& x, int16_t& y) { return gt911Read(x, y); }
+
+#elif defined(TOUCH_RAW)
 static SPIClass touchSPI(VSPI);
 static XPT2046_Touchscreen ts(TOUCH_RAW_CS);
 static float rcal[6];  // x = a*rx + b*ry + c, y = d*rx + e*ry + f
@@ -500,7 +518,7 @@ static uint32_t flashUntil = 0;
 
 static void handleTap(int16_t x, int16_t y) {
   if (y >= FTR_Y) {
-    if (HAS_TOUCH && x < KAL_X + BTN_W + 4) { calibrateTouch(); drawPage(); }
+    if (HAS_CAL && x < KAL_X + BTN_W + 4) { calibrateTouch(); drawPage(); }
     else if (layoutOk && nPages > 1 && x >= PREV_X && x < PREV_X + BTN_W) { curPage = (curPage + nPages - 1) % nPages; drawPage(); }
     else if (layoutOk && nPages > 1 && x >= NEXT_X) { curPage = (curPage + 1) % nPages; drawPage(); }
     return;

@@ -34,8 +34,9 @@ Bauen und flashen mit `pio run -e <Umgebung> -t upload`. Ohne `-e` wird `wavesha
 | `ili9486` | 3.5" SPI-Module mit ILI9486 (keine Waveshare-RPi-Platine) | 320×480 | `ILI9486_DRIVER`, 27 MHz | XPT2046 am Display-Bus | meist LED an 3,3 V |
 | `st7796` | 3.5"/4.0" SPI-Module mit ST7796 | 320×480 | `ST7796_DRIVER`, 40 MHz | XPT2046 am Display-Bus | meist LED an 3,3 V |
 | `st7789` | 2.0"/2.4" SPI-Module mit ST7789 | 240×320 | `ST7789_DRIVER`, 40 MHz | XPT2046 am Display-Bus | meist LED an 3,3 V |
+| `guition4848` | **Guition ESP32-4848S040C_I** (4.0" kapazitiv, SKU 10100010), ESP32-S3 | 480×480 | RGB-Panel ST7701 (GFX Library for Arduino) | GT911 (I²C, kapazitiv) | GPIO38, PWM |
 
-Nicht dabei: Module mit parallelem 8/16-Bit-Anschluss und I²C-Touch (kapazitiv). Sie brauchen andere Treiber.
+Nicht dabei: Module mit parallelem 8/16-Bit-Anschluss. Kapazitive RGB-Panels mit ESP32-S3 gibt es nur als `guition4848`.
 
 ## Verdrahtung
 
@@ -121,3 +122,28 @@ Der Touch wird mit einer eigenen 3-Punkt-Kalibrierung abgeglichen (drei Kreuze a
 - Plattform: `espressif32@6.9.0` (Arduino-Core 2.x), Bibliotheken `TFT_eSPI`, `PubSubClient`
 - Die eingebauten Fonts haben keine Umlaute; Texte werden als ae/oe/ue/ss dargestellt
 - Das Plugin selbst ändert sich durch die Firmware nicht; das Protokoll steht in [Plugin-Anleitung](../../plugins-example/esp32-display/LIESMICH.md)
+
+
+## Guition ESP32-4848S040C_I (`guition4848`)
+Das 4"-Modul mit 480×480 Pixeln und kapazitivem Touch ist ein fertiges Board (ESP32-S3, 16 MB Flash, 8 MB PSRAM): **keine Verdrahtung nötig**,
+Display, Touch und Hintergrundlicht sind fest verbunden. Es wird nur per USB-C an den Rechner zum Flashen und später zur Stromversorgung (5 V) angeschlossen.
+
+| Teil | Anschluss am Board |
+|---|---|
+| Panel ST7701 (RGB, 16 Bit) | DE 18, VSYNC 17, HSYNC 16, PCLK 21, B 4/5/6/7/15, G 8/20/3/46/9/10, R 11/12/13/14/0 |
+| ST7701-Konfiguration (3-Draht-SPI) | CS 39, SCK 48, MOSI 47 |
+| Touch GT911 (I²C, Adresse 0x5D oder 0x14) | SDA 19, SCL 45 |
+| Hintergrundlicht | GPIO38 (PWM) – der `cfg`-Wert `b=` (Nachtabsenkung) und der Bildschirmschoner dimmen es |
+
+Bauen und flashen:
+```
+cp include/config.example.h include/config.h     # WLAN, Broker, Display-ID eintragen
+pio run -e guition4848 -t upload
+```
+Unterschiede zu den SPI-Umgebungen:
+- Kein Kalibrieren nötig (der GT911 liefert fertige Koordinaten, die Schaltfläche „Kal." entfällt).
+- Die Texte nutzen die eingebaute 5×7-Schrift in drei Größen (Umlaute werden wie bisher zu ae/oe/ue/ss). Größen ändern: `-DFONT_SCALE_2=…`, `-DFONT_SCALE_4=…`, `-DFONT_SCALE_7=…` in `platformio.ini`.
+- 480×480 ergibt 4 Spalten × 3 Reihen, also die vollen 12 Kacheln je Seite.
+- Flackert oder rauscht das Bild: Pixeltakt senken (`-DRGB_PCLK_HZ=9000000`). Sind die Berührungen gespiegelt oder vertauscht: `-DTOUCH_FLIP_X`, `-DTOUCH_FLIP_Y` bzw. `-DTOUCH_SWAP_XY`.
+- Der Bildschirmschoner zeichnet die wandernde Uhr in einen Zwischenspeicher (PSRAM), das Modul braucht deshalb die Variante mit PSRAM (Standard bei diesem Board).
+- **Nicht auf echter Hardware getestet.** Die Pinbelegung und die ST7701-Initialisierung stammen aus der Dokumentation der Bibliothek und von Community-Projekten für dieses Board; die Firmware kompiliert und linkt.
