@@ -1,0 +1,12 @@
+{
+  "name": "HomeLite Panel (Guition ESP32-4848S040C_I)",
+  "version": "1.3.0",
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        { "path": "homelite-panel-guition4848-installer.bin", "offset": 0 }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 #pragma once
-// Kopie als include/config.h anlegen und ausfüllen (config.h wird nicht ins Repository übernommen).
+// OPTIONAL: Seit Firmware 1.3.0 werden WLAN, MQTT, Display-ID usw. im Browser eingestellt (Einrichtungs-WLAN "HomeLite-Panel",
+// danach http://<IP-des-Displays>/). Eine Kopie als include/config.h liefert nur Vorgabewerte, die gelten, solange auf der
+// Web-Admin-Seite noch nichts gespeichert wurde (config.h wird nicht ins Repository übernommen).
 
 // ---- WLAN ----
 #define WIFI_SSID   "DEIN_WLAN"

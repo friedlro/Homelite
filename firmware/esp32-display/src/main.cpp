@@ -1,5 +1,7 @@
 // HomeLite-Bedienpanel für den ESP32 mit SPI-Displays (ILI9341/ILI9486/ILI9488/ST7796/ST7789, Waveshare 3.5" RPi LCD, CYD)
 // Display, Pins und Touch werden je Umgebung in platformio.ini per Build-Flags gewählt (siehe README.md).
+// WLAN, MQTT, Display-ID, Theme, Sprache, Bildschirmschoner usw. stellt man zur Laufzeit über die Web-Admin-Seite des Displays
+// ein (Einrichtungs-WLAN "HomeLite-Panel" bzw. http://<IP-des-Displays>/); include/config.h liefert nur noch Vorgabewerte.
 //
 // Spricht das Protokoll des HomeLite-Plugins "ESP32-Display" (Text über MQTT, siehe dessen LIESMICH.md):
 //   ESP32 -> HomeLite:  <Präfix>/<ID>/status  online|offline (retained, Last Will)
@@ -20,15 +22,9 @@
 #else
 #include <TFT_eSPI.h>
 #endif
-#include "config.h"
+#include "settings.h"
 
-// ---- Optionen mit Standardwerten (config.h oder Build-Flags überschreiben sie) ----
-#ifndef ROTATION
-#define ROTATION 1
-#endif
-#ifndef SAVER_BACKLIGHT
-#define SAVER_BACKLIGHT -1
-#endif
+#define TR(de, en) (S.lang == 1 ? (en) : (de))  // Text je nach eingestellter Sprache
 
 // ---- Touch-Variante: TFT_eSPI-intern (TOUCH_CS), eigener XPT2046-Bus (TOUCH_RAW) oder keiner ----
 #if defined(PANEL_RGB)
@@ -50,15 +46,19 @@
 #endif
 
 #define RGB(r, g, b) ((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3))
-static const uint16_t C_BG = RGB(10, 14, 24);
-static const uint16_t C_HEAD = RGB(22, 30, 52);
-static const uint16_t C_TILE = RGB(32, 52, 96);
-static const uint16_t C_SUB = RGB(170, 180, 200);
-static const uint16_t C_ON = RGB(30, 150, 80);
-static const uint16_t C_OFF = RGB(70, 76, 92);
-static const uint16_t C_BTN = RGB(48, 70, 120);
-static const uint16_t C_WARN = RGB(200, 140, 20);
-static const uint16_t C_ERR = RGB(200, 50, 50);
+static uint16_t C_BG, C_HEAD, C_TILE, C_SUB, C_TXT, C_ON, C_OFF, C_BTN, C_WARN, C_ERR;
+static bool themeLight = false;
+static void applyTheme(bool light) {
+  themeLight = light;
+  if (light) {
+    C_BG = RGB(236, 240, 247); C_HEAD = RGB(190, 202, 228); C_SUB = RGB(70, 80, 100); C_TXT = RGB(15, 22, 40);
+    C_TILE = RGB(58, 98, 178); C_OFF = RGB(110, 118, 138); C_BTN = RGB(58, 98, 178);
+  } else {
+    C_BG = RGB(10, 14, 24); C_HEAD = RGB(22, 30, 52); C_SUB = RGB(170, 180, 200); C_TXT = RGB(255, 255, 255);
+    C_TILE = RGB(32, 52, 96); C_OFF = RGB(70, 76, 92); C_BTN = RGB(48, 70, 120);
+  }
+  C_ON = RGB(30, 150, 80); C_WARN = RGB(200, 140, 20); C_ERR = RGB(200, 50, 50);
+}
 
 static const int MAXP = 8;    // Seiten (wie im Plugin)
 static const int MAXT = 12;   // Kacheln je Seite (wie im Plugin)
@@ -116,7 +116,7 @@ static bool layoutOk = false;
 static int curPage = 0;
 static int bright = -1;          // letzter cfg-Wert (0-100), wirkt nur mit PWM-Hintergrundlicht (TFT_BL)
 
-static String tTopic(const char* sub) { return String(MQTT_PREFIX) + "/" + DISPLAY_ID + "/" + sub; }
+static String tTopic(const char* sub) { return S.prefix + "/" + S.displayId + "/" + sub; }
 
 // ---------- Hintergrundlicht (PWM, nur wenn das Board TFT_BL definiert) ----------
 #if defined(TFT_BL)
@@ -127,8 +127,8 @@ static void blInit() {}
 static void blSet(int) {}
 #endif
 static void applyBacklight() {
-  if (saverOn && SAVER_BACKLIGHT >= 0) blSet(SAVER_BACKLIGHT);
-  else blSet(bright < 0 ? 100 : bright);
+  if (saverOn && S.saverBright >= 0) blSet(S.saverBright);
+  else blSet((bright < 0 ? 100 : bright) * S.bright / 100);  // Wert von HomeLite (Nachtabsenkung) mal lokale Helligkeit
 }
 
 // ---------- Text (eingebaute Fonts haben keine Umlaute) ----------
@@ -234,7 +234,8 @@ static String shownStatus;
 static bool shownOk = false;
 
 static String statusText() {
-  if (WiFi.status() != WL_CONNECTED) return "kein WLAN";
+  if (WiFi.status() != WL_CONNECTED) return TR("kein WLAN", "no WiFi");
+  if (!S.mqttHost.length()) return TR("kein MQTT", "no MQTT");
   if (!mqtt.connected()) return "MQTT ...";
   return "";
 }
@@ -243,7 +244,7 @@ static void drawHeader() {
   if (saverOn) return;
   tft.fillRect(0, 0, SCR_W, 36, C_HEAD);
   tft.setTextDatum(ML_DATUM);
-  tft.setTextColor(TFT_WHITE, C_HEAD);
+  tft.setTextColor(C_TXT, C_HEAD);
   String title = (layoutOk && nPages > 0) ? pages[curPage].name : String("HomeLite Panel");
   tft.drawString(fit(ascii(title), SCR_W - 130, 4), 10, 18, 4);
   tft.fillCircle(SCR_W - 14, 18, 6, mqtt.connected() ? C_ON : C_ERR);
@@ -265,11 +266,11 @@ static void drawTile(int pi, int ti) {
   bool bin = (t.kind != K_VALUE) && (t.val == "1" || t.val == "0");
   uint16_t col = bin ? (t.val == "1" ? C_ON : C_OFF) : C_TILE;
   tft.fillRoundRect(x, y, TILE_W, TILE_H, 8, col);
-  if (t.kind == K_TOGGLE) tft.drawRoundRect(x, y, TILE_W, TILE_H, 8, RGB(190, 200, 225));
+  if (S.borders == 2 || (S.borders == 1 && t.kind == K_TOGGLE)) tft.drawRoundRect(x, y, TILE_W, TILE_H, 8, RGB(190, 200, 225));
   tft.setTextDatum(TC_DATUM);
   tft.setTextColor(RGB(215, 220, 235), col);
   tft.drawString(fit(ascii(t.label), TILE_W - 8, 2), x + TILE_W / 2, y + 3, 2);
-  String v = bin ? (t.val == "1" ? String("An") : String("Aus")) : t.val;
+  String v = bin ? (t.val == "1" ? String(TR("An", "On")) : String(TR("Aus", "Off"))) : t.val;
   if (!bin && t.val != "-" && t.unit.length()) v += " " + t.unit;
   v = ascii(v);
   int font = tft.textWidth(v, 4) <= TILE_W - 8 ? 4 : 2;
@@ -303,12 +304,30 @@ static void drawPage() {
   drawHeader();
   if (!layoutOk || nPages == 0) {
     tft.setTextDatum(MC_DATUM);
-    tft.setTextColor(TFT_WHITE, C_BG);
+    tft.setTextColor(C_TXT, C_BG);
     int cy = (TILE_Y0 + FTR_Y) / 2;
-    tft.drawString("Warte auf Layout von HomeLite ...", SCR_W / 2, cy - 26, 2);
-    tft.setTextColor(C_SUB, C_BG);
-    tft.drawString(String("Display-ID: ") + DISPLAY_ID + "  Praefix: " + MQTT_PREFIX, SCR_W / 2, cy, 2);
-    tft.drawString("HomeLite: Displays -> hinzufuegen", SCR_W / 2, cy + 26, 2);
+    if (apMode) {
+      tft.drawString(TR("Einrichtung", "Setup"), SCR_W / 2, cy - 52, 4);
+      tft.setTextColor(C_SUB, C_BG);
+      tft.drawString(TR("1. Mit WLAN verbinden:", "1. Connect to the WiFi:"), SCR_W / 2, cy - 20, 2);
+      tft.setTextColor(C_TXT, C_BG);
+      tft.drawString(AP_NAME, SCR_W / 2, cy + 4, 4);
+      tft.setTextColor(C_SUB, C_BG);
+      tft.drawString(TR("2. Seite oeffnen:", "2. Open the page:"), SCR_W / 2, cy + 34, 2);
+      tft.setTextColor(C_TXT, C_BG);
+      tft.drawString("http://192.168.4.1", SCR_W / 2, cy + 58, 4);
+    } else if (!S.mqttHost.length()) {
+      tft.drawString(TR("HomeLite-Server nicht eingerichtet", "HomeLite server not set up"), SCR_W / 2, cy - 26, 2);
+      tft.setTextColor(C_SUB, C_BG);
+      tft.drawString(TR("Einstellungen im Browser:", "Settings in the browser:"), SCR_W / 2, cy, 2);
+      tft.drawString(String("http://") + WiFi.localIP().toString() + "/", SCR_W / 2, cy + 26, 2);
+    } else {
+      tft.drawString(TR("Warte auf Layout von HomeLite ...", "Waiting for layout from HomeLite ..."), SCR_W / 2, cy - 38, 2);
+      tft.setTextColor(C_SUB, C_BG);
+      tft.drawString(String(TR("Display-ID: ", "Display ID: ")) + S.displayId + "  " + TR("Praefix: ", "Prefix: ") + S.prefix, SCR_W / 2, cy - 12, 2);
+      tft.drawString(TR("HomeLite: Displays -> hinzufuegen", "HomeLite: Displays -> add"), SCR_W / 2, cy + 14, 2);
+      tft.drawString(String(TR("Einstellungen: http://", "Settings: http://")) + WiFi.localIP().toString() + "/", SCR_W / 2, cy + 40, 2);
+    }
   } else {
     for (int i = 0; i < pages[curPage].n; i++) drawTile(curPage, i);
   }
@@ -356,7 +375,7 @@ static void onLayout(int n, const String& text) {
 
 static void mqttCallback(char* topic, byte* payload, unsigned int len) {
   String t(topic);
-  String base = String(MQTT_PREFIX) + "/" + DISPLAY_ID + "/";
+  String base = tTopic("");
   if (!t.startsWith(base)) return;
   String sub = t.substring(base.length());
   String body;
@@ -371,12 +390,12 @@ static void mqttCallback(char* topic, byte* payload, unsigned int len) {
 
 static void mqttConnect() {
   static uint32_t lastTry = 0;
-  if (mqtt.connected() || WiFi.status() != WL_CONNECTED || millis() - lastTry < 3000) return;
+  if (mqtt.connected() || WiFi.status() != WL_CONNECTED || !S.mqttHost.length() || millis() - lastTry < 3000) return;
   lastTry = millis();
-  String id = String("esp32-panel-") + DISPLAY_ID + "-" + String((uint32_t)(ESP.getEfuseMac() & 0xFFFFFF), HEX);
+  String id = String("esp32-panel-") + S.displayId + "-" + String((uint32_t)(ESP.getEfuseMac() & 0xFFFFFF), HEX);
   String will = tTopic("status");
-  bool user = strlen(MQTT_USER) > 0;
-  bool ok = mqtt.connect(id.c_str(), user ? MQTT_USER : nullptr, user ? MQTT_PASS : nullptr, will.c_str(), 1, true, "offline");
+  bool user = S.mqttUser.length() > 0;
+  bool ok = mqtt.connect(id.c_str(), user ? S.mqttUser.c_str() : nullptr, user ? S.mqttPass.c_str() : nullptr, will.c_str(), 1, true, "offline");
   if (!ok) { Serial.printf("MQTT Fehler %d\n", mqtt.state()); return; }
   mqtt.subscribe(tTopic("layout/+").c_str());
   mqtt.subscribe(tTopic("v").c_str());
@@ -390,7 +409,7 @@ static void mqttConnect() {
 // ---------- Touch ----------
 // Drei Varianten: TFT_eSPI-intern (TOUCH_CS, 4-Ecken-Kalibrierung der Bibliothek), eigener XPT2046-Bus
 // (TOUCH_RAW, 3-Punkt-Kalibrierung in dieser Datei) oder ohne Touch (nur Taster/Anzeige).
-static String calKey() { return String("cal") + ROTATION; }
+static String calKey() { return String("cal") + S.rotation; }
 
 #if defined(PANEL_RGB)
 // GT911 liefert fertige Bildschirmkoordinaten, eine Kalibrierung ist nicht nötig
@@ -556,12 +575,20 @@ static String sprKey;
 
 static void renderClock() {
   struct tm tm;
-  char tbuf[16] = "Zeit ...", dbuf[24] = "";
+  char tbuf[16] = "Zeit ...", dbuf[32] = "";
   bool synced = getLocalTime(&tm, 0);  // false, bis NTP die Uhrzeit geliefert hat
   if (synced) {
-    static const char* WD[7] = {"So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"};
-    snprintf(tbuf, sizeof(tbuf), "%02d:%02d", tm.tm_hour, tm.tm_min);
-    snprintf(dbuf, sizeof(dbuf), "%s %02d.%02d.%04d", WD[tm.tm_wday], tm.tm_mday, tm.tm_mon + 1, tm.tm_year + 1900);
+    static const char* WDD[7] = {"So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"};
+    static const char* WDE[7] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+    const char* wd = S.lang == 1 ? WDE[tm.tm_wday] : WDD[tm.tm_wday];
+    int h = tm.tm_hour;
+    if (S.h24) snprintf(tbuf, sizeof(tbuf), "%02d:%02d", h, tm.tm_min);
+    else snprintf(tbuf, sizeof(tbuf), "%d:%02d", h % 12 == 0 ? 12 : h % 12, tm.tm_min);
+    char dt[16];
+    if (S.dateFmt == 1) snprintf(dt, sizeof(dt), "%04d-%02d-%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
+    else if (S.dateFmt == 2) snprintf(dt, sizeof(dt), "%02d/%02d/%04d", tm.tm_mon + 1, tm.tm_mday, tm.tm_year + 1900);
+    else snprintf(dt, sizeof(dt), "%02d.%02d.%04d", tm.tm_mday, tm.tm_mon + 1, tm.tm_year + 1900);
+    snprintf(dbuf, sizeof(dbuf), "%s %s%s", wd, dt, S.h24 ? "" : (h < 12 ? " AM" : " PM"));
   }
   String key = String(tbuf) + dbuf;
   if (key == sprKey) return;  // nichts neu zeichnen, solange sich Minute und Datum nicht ändern
@@ -572,12 +599,12 @@ static void renderClock() {
   // Font 7 (große Ziffern) kennt nur Ziffern und ':'; vor der Synchronisierung deshalb Font 4
   if (synced) spr.drawString(tbuf, SPR_W / 2, 6, 7);
   else spr.drawString(tbuf, SPR_W / 2, 24, 4);
-  spr.setTextColor(C_SUB, TFT_BLACK);
+  spr.setTextColor(RGB(170, 180, 200), TFT_BLACK);
   spr.drawString(dbuf, SPR_W / 2, 66, 4);
 }
 
 static void enterSaver() {
-  SPR_W = min(240, SCR_W);
+  SPR_W = min(SCR_W >= 400 ? 340 : 240, SCR_W);
   if (!spr.createSprite(SPR_W, SPR_H)) { lastActivity = millis(); return; }  // zu wenig Speicher -> kein Schoner
   saverOn = true;
   applyBacklight();
@@ -612,13 +639,45 @@ static void exitSaver() {
   drawPage();
 }
 
+// Web-Admin und Einrichtungs-WLAN (braucht die Zeichenfunktionen oben)
+#include "webadmin.h"
+
 // ---------- Arduino ----------
+static void connectWifi() {
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  if (S.useStatic) {
+    IPAddress ip, gw, mask, dns;
+    if (ip.fromString(S.ip) && gw.fromString(S.gw) && mask.fromString(S.mask)) {
+      if (!dns.fromString(S.dns)) dns = gw;
+      WiFi.config(ip, gw, mask, dns);
+    }
+  }
+  WiFi.begin(S.ssid.c_str(), S.pass.c_str());
+}
+
+static void checkAutoTheme() {
+  static uint32_t last = 0;
+  if (S.theme != 2 || millis() - last < 30000) return;
+  last = millis();
+  struct tm tm;
+  if (!getLocalTime(&tm, 0)) return;
+  int h = tm.tm_hour;
+  bool light = S.lightFrom <= S.lightTo ? (h >= S.lightFrom && h < S.lightTo) : (h >= S.lightFrom || h < S.lightTo);
+  if (light != themeLight) {
+    applyTheme(light);
+    if (!saverOn) drawPage();
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   prefs.begin("panel", false);
+  settingsLoad();
+  applyTheme(S.theme == 1);
 
   tft.init();
-  tft.setRotation(ROTATION);
+  tft.setRotation(S.rotation);
   computeGeometry();
   blInit();
   applyBacklight();
@@ -632,20 +691,26 @@ void setup() {
 
   tft.fillScreen(C_BG);
   tft.setTextDatum(MC_DATUM);
-  tft.setTextColor(TFT_WHITE, C_BG);
+  tft.setTextColor(C_TXT, C_BG);
   tft.drawString("HomeLite Panel", SCR_W / 2, SCR_H / 2 - 30, 4);
   tft.setTextColor(C_SUB, C_BG);
-  tft.drawString("Verbinde mit WLAN ...", SCR_W / 2, SCR_H / 2 + 14, 2);
-  WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(true);
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
-  uint32_t t0 = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 20000) delay(200);
+  if (S.ssid.length()) {
+    tft.drawString(TR("Verbinde mit WLAN ...", "Connecting to WiFi ..."), SCR_W / 2, SCR_H / 2 + 14, 2);
+    connectWifi();
+    uint32_t t0 = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - t0 < 20000) delay(200);
+  }
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.printf("WLAN verbunden: http://%s/\n", WiFi.localIP().toString().c_str());
+    startWeb();
+  } else {
+    startAp();  // kein WLAN eingerichtet oder nicht erreichbar -> Einrichtungs-WLAN
+  }
 
-  configTzTime(TZ_INFO, NTP_SERVER);  // Uhrzeit für den Bildschirmschoner
+  configTzTime(S.tz.c_str(), S.ntp.c_str());  // Uhrzeit für Bildschirmschoner und Auto-Theme
   lastActivity = millis();
 
-  mqtt.setServer(MQTT_HOST, MQTT_PORT);
+  mqtt.setServer(S.mqttHost.c_str(), S.mqttPort);
   mqtt.setBufferSize(1024);  // Layout-Nachrichten sind länger als der Standardpuffer
   mqtt.setKeepAlive(30);
   mqtt.setCallback(mqttCallback);
@@ -657,7 +722,9 @@ void setup() {
 void loop() {
   static bool wasDown = false;
   static uint32_t lastTap = 0, lastTry = 0;
+  static bool wasWifi = false;
 
+  webLoop();
   mqttConnect();
   mqtt.loop();
 
@@ -681,10 +748,13 @@ void loop() {
   }
   wasDown = down;
 
-  if (WiFi.status() != WL_CONNECTED && millis() - lastTry > 10000) {
+  if (S.ssid.length() && WiFi.status() != WL_CONNECTED && millis() - lastTry > 10000) {
     lastTry = millis();
     WiFi.reconnect();
   }
+  bool wf = WiFi.status() == WL_CONNECTED;
+  if (wf && !wasWifi) startWeb();  // z. B. WLAN kam erst nach dem Einrichtungs-WLAN zurück
+  wasWifi = wf;
 
   // Statusanzeige nur bei Änderung neu zeichnen
   String st = statusText();
@@ -695,8 +765,10 @@ void loop() {
     drawHeader();
   }
 
+  checkAutoTheme();
+
   // Bildschirmschoner: nach Ruhezeit starten, solange er läuft die Uhr bewegen
-  if (SAVER_AFTER_S > 0 && !saverOn && millis() - lastActivity > (uint32_t)SAVER_AFTER_S * 1000UL) enterSaver();
+  if (S.saverAfter > 0 && !saverOn && millis() - lastActivity > (uint32_t)S.saverAfter * 1000UL) enterSaver();
   if (saverOn) tickSaver();
 
   // Tipp-Rückmeldung zurücknehmen, falls kein neuer Wert kam

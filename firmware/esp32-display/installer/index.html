@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HomeLite Panel installieren</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+  body{font:16px system-ui,sans-serif;max-width:640px;margin:2em auto;padding:0 1em;line-height:1.5;color:#1b2236}
+  h1{font-size:1.5em} .box{background:#f1f4fa;border-radius:10px;padding:1em 1.2em;margin:1.2em 0}
+  code{background:#e4e9f4;padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<h1>HomeLite Panel installieren</h1>
+<p>Für das <b>Guition ESP32-4848S040C_I</b> (4,0&nbsp;Zoll, 480×480, ESP32-S3). Das Flashen geht direkt im Browser, ohne PlatformIO.</p>
+
+<div class="box">
+  <esp-web-install-button manifest="manifest.json">
+    <span slot="unsupported">Dieser Browser kann nicht per USB flashen. Bitte Chrome oder Edge am Computer verwenden.</span>
+    <span slot="not-allowed">Die Seite muss über <code>https://</code> oder <code>http://localhost</code> geöffnet werden.</span>
+  </esp-web-install-button>
+</div>
+
+<ol>
+  <li>Board per USB-C mit dem Computer verbinden (Datenkabel), dann oben auf <b>Installieren</b> klicken und den USB-Anschluss wählen (<code>CH340</code> / <code>USB Serial</code>).</li>
+  <li>Auf die Frage „Gerät löschen?“ mit <b>Nein</b> antworten, damit gespeicherte Einstellungen erhalten bleiben (beim ersten Mal ist es egal).</li>
+  <li>Nach dem Flashen startet das Display. Ohne WLAN-Daten öffnet es das WLAN <code>HomeLite-Panel</code>. Mit dem Handy verbinden und <code>http://192.168.4.1</code> öffnen. Dort WLAN, HomeLite-Server (MQTT), Display-ID usw. eintragen und speichern.</li>
+  <li>Später erreichst du dieselbe Einstellungsseite unter der IP-Adresse des Displays (steht auf dem Display, solange noch kein Layout da ist).</li>
+</ol>
+
+<div class="box">
+  <b>Linux:</b> Wenn der USB-Anschluss nicht gewählt werden kann („Permission denied“), einmal
+  <code>sudo usermod -aG dialout $USER</code> ausführen und neu anmelden; außerdem <code>sudo apt remove brltty</code>.<br>
+  <b>Seite lokal öffnen:</b> In diesem Ordner <code>python3 -m http.server 8000</code> starten und
+  <code>http://localhost:8000</code> aufrufen.
+</div>
+</body>
+</html>

@@ -20,6 +20,13 @@ Der ESP32 braucht kein JSON, kein HTTP, kein HomeLite-Passwort und keinen KI-Zug
   zeigt Uhrzeit und Datum, die langsam über den ganzen Bildschirm wandern. Berührung weckt auf (löst keine Kachel aus).
   Die Uhrzeit kommt per NTP (Zeitzone `TZ_INFO`, Standard Österreich mit Sommerzeit), der ESP32 braucht dafür Internetzugang.
 - Last Will `offline` (retained); beim Wiederverbinden wird `hello` erneut gesendet
+- **Einrichtung und Einstellungen im Browser (Web-Admin, Firmware 1.3.0):** Alles Wichtige wird zur Laufzeit im Flash gespeichert, `config.h` ist nur noch eine optionale Vorgabe.
+  Ohne WLAN-Daten (oder wenn das WLAN nicht erreichbar ist) öffnet das Display das offene WLAN **`HomeLite-Panel`** und leitet jede Webseite auf `http://192.168.4.1` um (Captive Portal).
+  Im Heimnetz ist dieselbe Seite unter `http://<IP-des-Displays>/` bzw. `http://panel-<Display-ID>.local/` erreichbar (die IP steht auf dem Display, solange noch kein Layout da ist).
+  Einstellbar: WLAN (mit Netzsuche) und feste IP, HomeLite-Server (MQTT-Adresse, Port, Benutzer, Passwort, Display-ID, Präfix), Darstellung hell / dunkel / automatisch nach Uhrzeit,
+  Helligkeit (mit Sofortvorschau), Kachelrahmen (keine / nur Schalter / alle), Ausrichtung (nur SPI-Displays), Bildschirmschoner (Zeit und Helligkeit), Sprache (Deutsch / Englisch),
+  Zeitzone, Zeitserver, 24-/12-Stunden-Anzeige, Datumsformat, Admin-Passwort (Benutzer `admin`), Export und Import der Einstellungen (ohne Passwörter),
+  Firmware-Update per Browser (`…-update.bin`), Neustart, Werkseinstellungen. Passwörter werden nie an den Browser zurückgeschickt.
 
 ## Unterstützte Displays (Umgebungen)
 
@@ -88,7 +95,7 @@ Der Touch wird mit einer eigenen 3-Punkt-Kalibrierung abgeglichen (drei Kreuze a
 
 ## Anpassungen
 - **Pins:** in `platformio.ini` (Build-Flags `TFT_*`, `TOUCH_CS`, bei `cyd` `TOUCH_RAW_*`).
-- **Drehung:** `ROTATION` 0–3 (Standard 1, Querformat) in `include/config.h` oder als Build-Flag `-DROTATION=3`. Bei Hochformat (0/2) zeichnet die Firmware 3 statt 4 Spalten.
+- **Drehung:** In der Web-Admin-Seite (SPI-Displays), als Vorgabe `ROTATION` 0–3 (Standard 1, Querformat) in `include/config.h` oder als Build-Flag `-DROTATION=3`. Bei Hochformat (0/2) zeichnet die Firmware 3 statt 4 Spalten.
   Nach einer Änderung wird der Touch beim Start neu kalibriert (die Kalibrierung wird je Drehung gespeichert).
 - **Farben vertauscht / invertiert:** Build-Flags `-DTFT_RGB_ORDER=TFT_BGR` und/oder `-DTFT_INVERSION_ON` (bzw. `-DTFT_INVERSION_OFF`) ergänzen.
   Bei manchen CYD-Varianten (zwei USB-Buchsen) hilft statt `ILI9341_2_DRIVER` der Treiber `ILI9341_DRIVER` zusammen mit `-DTFT_INVERSION_ON`.
@@ -101,23 +108,21 @@ Der Touch wird mit einer eigenen 3-Punkt-Kalibrierung abgeglichen (drei Kreuze a
 1. **HomeLite**: Plugin ESP32-Display, Seite *Displays* → *Display hinzufügen*, **Display-ID** vergeben (z. B. `flur`), Seiten und Kacheln anlegen.
 2. **MQTT-Broker**: *Einstellungen → Erweiterungen → Eingebauter MQTT-Broker* einschalten und einen **Benutzer** für das Display anlegen
    (anonyme Verbindungen sind dort standardmäßig verboten, TLS wird nicht unterstützt: nur im Heimnetz oder über ein VPN verwenden).
-3. Konfiguration anlegen und ausfüllen:
+3. Bauen und flashen (PlatformIO):
    ```bash
    cd firmware/esp32-display
-   cp include/config.example.h include/config.h    # WLAN, MQTT_HOST/USER/PASS, DISPLAY_ID, MQTT_PREFIX
-   ```
-   `DISPLAY_ID` und `MQTT_PREFIX` müssen mit HomeLite (Display-ID, Plugin-Einstellung "Themenpräfix") übereinstimmen.
-   `include/config.h` steht in `.gitignore` (enthält Zugangsdaten).
-4. Bauen und flashen (PlatformIO):
-   ```bash
    pio run -e waveshare35 -t upload     # Umgebung aus der Tabelle oben wählen
    pio device monitor
    ```
    Beim ersten Start den Touch kalibrieren (vier Ecken antippen, bei `cyd` drei Kreuze).
+4. **WLAN und HomeLite eintragen:** Mit dem Handy das WLAN `HomeLite-Panel` verbinden, `http://192.168.4.1` öffnen und WLAN, MQTT-Server (Adresse von HomeLite, Benutzer und Passwort aus Schritt 2),
+   **Display-ID** und Themenpräfix eintragen (müssen mit HomeLite übereinstimmen), speichern. Das Display startet neu und verbindet sich.
+   *Alternativ* (z. B. um die Werte schon beim Bauen einzubrennen): `cp include/config.example.h include/config.h` und ausfüllen; die Werte gelten als Vorgabe, bis auf der Web-Admin-Seite gespeichert wird.
+   `include/config.h` steht in `.gitignore` (enthält Zugangsdaten).
 
 ## Technik
 - Display: TFT_eSPI, Treiber und Pins je Umgebung per Build-Flags (die Bibliothek bleibt unverändert); Touch XPT2046 über TFT_eSPI am Display-Bus, bei `cyd` über `XPT2046_Touchscreen` am eigenen Bus
-- Layout: Kachelgrößen werden beim Start aus Breite/Höhe des Displays berechnet; der Bildschirmschoner nutzt ein Sprite (höchstens 240×100 Pixel)
+- Layout: Kachelgrößen werden beim Start aus Breite/Höhe des Displays berechnet; der Bildschirmschoner nutzt ein Sprite (höchstens 340×100 Pixel)
 - MQTT: PubSubClient mit Puffer 1024 Byte (Layout-Nachrichten sind länger als der Standardpuffer)
 - Plattform: `espressif32@6.9.0` (Arduino-Core 2.x), Bibliotheken `TFT_eSPI`, `PubSubClient`
 - Die eingebauten Fonts haben keine Umlaute; Texte werden als ae/oe/ue/ss dargestellt
@@ -135,11 +140,22 @@ Display, Touch und Hintergrundlicht sind fest verbunden. Es wird nur per USB-C a
 | Touch GT911 (I²C, Adresse 0x5D oder 0x14) | SDA 19, SCL 45 |
 | Hintergrundlicht | GPIO38 (PWM) – der `cfg`-Wert `b=` (Nachtabsenkung) und der Bildschirmschoner dimmen es |
 
-Bauen und flashen:
+### Flashen ohne PlatformIO (Browser-Installer)
+Im Ordner [`installer/`](installer/) liegt ein fertiges Image mit Installer-Seite (ESP Web Tools, nur Chrome oder Edge am Computer):
 ```
-cp include/config.example.h include/config.h     # WLAN, Broker, Display-ID eintragen
+cd firmware/esp32-display/installer
+python3 -m http.server 8000        # dann http://localhost:8000 im Browser öffnen, "Installieren" klicken
+```
+Board per USB-C anschließen, den USB-Anschluss wählen, fertig. Danach WLAN `HomeLite-Panel` verbinden und `http://192.168.4.1` öffnen (siehe oben, Schritt 4 der Einrichtung).
+Spätere Updates ohne Kabel: Web-Admin-Seite → *Firmware-Update* → `homelite-panel-guition4848-update.bin` (**nicht** die Installer-Datei).
+Neu bauen (z. B. nach eigenen Änderungen): `sh installer/build.sh` (ohne `include/config.h`, sonst landen Zugangsdaten im Image).
+Unter Linux: `sudo usermod -aG dialout $USER`, neu anmelden und `sudo apt remove brltty`, sonst kann der Browser den USB-Anschluss nicht öffnen.
+
+### Mit PlatformIO
+```
 pio run -e guition4848 -t upload
 ```
+Ein `include/config.h` ist nicht mehr nötig; WLAN und HomeLite trägst du danach auf der Web-Admin-Seite ein.
 Unterschiede zu den SPI-Umgebungen:
 - Kein Kalibrieren nötig (der GT911 liefert fertige Koordinaten, die Schaltfläche „Kal." entfällt).
 - Die Texte nutzen die eingebaute 5×7-Schrift in drei Größen (Umlaute werden wie bisher zu ae/oe/ue/ss). Größen ändern: `-DFONT_SCALE_2=…`, `-DFONT_SCALE_4=…`, `-DFONT_SCALE_7=…` in `platformio.ini`.
