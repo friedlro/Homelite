@@ -77,6 +77,7 @@ Plugins are optional. Nothing in this list is active until you install and enabl
 | `ssh` | SSH access for the AI integration |
 | `systemmonitor` | CPU, RAM, temperature and disk usage of the server, with warnings |
 | `tailscale` | Tailscale status, devices in the tailnet, warning when something is exposed to the internet |
+| `family-locator` | Family location with the free OwnTracks app: map, trips, battery/status sensors, encrypted messages, optional crash check |
 | `muellkalender` | Waste collection calendar |
 | `erreichbarkeit` | Reachability checks for devices and addresses |
 | `duckdns` | DuckDNS client |

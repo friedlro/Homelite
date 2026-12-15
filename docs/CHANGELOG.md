@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.36.6
+
+- **Plugin „Family Locator“ 1.0.0 (neu):** Familienortung mit der App OwnTracks. Empfang per Webhook oder MQTT, Entschlüsselung (libsodium), Karte mit Akku, Tempo und Status, Fahrten mit Strecke, Sensoren pro Person, Funkloch-Erkennung, Weiterleitung an die Anwesenheit (Zonen), Live-Modus (MQTT), optionale Unfall-Abfrage, KI-Werkzeuge `familie_status` und `familie_fahrten`. Mit simulierten OwnTracks-Nachrichten geprüft (Entschlüsselung, Fahrt, Unfall-Abfrage, Funkloch), nicht mit echten Handys und nicht in der Oberfläche.
+
 ## 1.36.5
 
 - Behoben: Der Bereich „Wächter“ unter Einstellungen → System blieb leer. Außerdem schreibt der Wächter dieselbe Meldung „Automationen zeigen auf gelöschte Geräte“ nur noch einmal ins Protokoll (nicht jede Minute).

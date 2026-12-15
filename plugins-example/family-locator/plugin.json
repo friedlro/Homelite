@@ -1,0 +1,39 @@
+{
+  "id": "family-locator",
+  "name": "Family Locator",
+  "version": "1.0.0",
+  "description": "Familienortung mit der kostenlosen App OwnTracks: verschlüsselter Empfang (Webhook oder MQTT), Karte mit Akku, Tempo und Status, Fahrten mit Strecke, Ankunfts-/Verlassen-Meldungen über die HomeLite-Zonen, Funkloch-Erkennung und optionale Unfall-Abfrage. Pro Person entstehen Sensoren für Akku, Status und Tempo.",
+  "author": "HomeLite",
+  "icon": "👨‍👩‍👧",
+  "api": 1,
+  "minCore": "1.27.0",
+  "main": "index.js",
+  "client": "client.js",
+  "style": "style.css",
+  "page": { "label": "Familie", "icon": "👨‍👩‍👧" },
+  "config": [
+    { "key": "secret", "label": "OwnTracks-Verschlüsselungsschlüssel (empfohlen)", "type": "password", "help": "Dasselbe Passwort wie in der OwnTracks-App unter Einstellungen → Verschlüsselung. Leer = unverschlüsselt (nur im Heimnetz oder Tailnet sinnvoll)." },
+    { "key": "people", "label": "Personen (eine pro Zeile: Kennung=Name)", "type": "textarea", "placeholder": "RF=Roland\nJF=Jasmin\nMF=Marvin", "help": "Kennung = „Tracker-ID“ in OwnTracks (2 Zeichen) oder Benutzer/Gerät aus dem MQTT-Thema. Der Name sollte einer Person unter Einstellungen → Anwesenheit entsprechen." },
+    { "key": "mqtt", "label": "OwnTracks über MQTT empfangen", "type": "bool", "default": false, "help": "Nutzt den Broker von HomeLite (Thema owntracks/#). Alternative: HTTP-Modus mit der Webhook-Adresse unten." },
+    { "key": "mqttTopic", "label": "MQTT-Thema", "type": "text", "default": "owntracks/+/+" },
+    { "key": "forward", "label": "Positionen an die HomeLite-Anwesenheit weiterleiten", "type": "bool", "default": true, "help": "Damit gelten Zonen, „Zuhause“ und die bestehende Karte weiter. Braucht den Geofence-Schlüssel." },
+    { "key": "geoKey", "label": "Geofence-Schlüssel von HomeLite", "type": "password", "help": "Einstellungen → Anwesenheit → Schlüssel." },
+    { "key": "corePort", "label": "Port von HomeLite", "type": "number", "default": 3100 },
+    { "key": "room", "label": "Raum für die Sensoren (optional)", "type": "text", "default": "" },
+    { "key": "movingKmh", "label": "Ab diesem Tempo gilt „fährt“ (km/h)", "type": "number", "default": 12 },
+    { "key": "walkingKmh", "label": "Ab diesem Tempo gilt „geht“ (km/h)", "type": "number", "default": 3 },
+    { "key": "tripEndMin", "label": "Fahrt endet nach … Minuten Stillstand", "type": "number", "default": 4 },
+    { "key": "noSignalMin", "label": "„Kein Empfang“ nach … Minuten ohne Meldung", "type": "number", "default": 20 },
+    { "key": "lowBattery", "label": "Akku gilt als leer ab … %", "type": "number", "default": 5 },
+    { "key": "keepDays", "label": "Fahrten aufbewahren (Tage)", "type": "number", "default": 90 },
+    { "key": "geocode", "label": "Straßennamen für Start/Ziel über Nominatim holen", "type": "bool", "default": false, "help": "Externer Dienst (OpenStreetMap); er erhält nur Koordinaten. Aus = keine Anfragen nach außen." },
+    { "key": "crash", "label": "Unfall-Abfrage", "type": "bool", "default": false, "help": "Erkennt starkes Abbremsen aus hoher Geschwindigkeit mit anschließendem Stillstand. Ersetzt keinen Notruf und kann Fehlalarme auslösen." },
+    { "key": "crashSpeed", "label": "Unfall: Mindesttempo vorher (km/h)", "type": "number", "default": 40 },
+    { "key": "crashG", "label": "Unfall: Verzögerung ab … g", "type": "number", "default": 0.9 },
+    { "key": "crashWait", "label": "Unfall: Wartezeit auf Antwort (Sekunden)", "type": "number", "default": 60 },
+    { "key": "baseUrl", "label": "Adresse von HomeLite von außen (für Links in Nachrichten)", "type": "text", "placeholder": "https://homelite.example.ts.net", "help": "Nur für den „Mir geht’s gut“-Link der Unfall-Abfrage nötig." }
+  ],
+  "changelog": {
+    "1.0.0": "Erste Version: Empfang (HTTP/MQTT), Entschlüsselung, Karte, Fahrten, Sensoren, Funkloch-Erkennung, Unfall-Abfrage."
+  }
+}
