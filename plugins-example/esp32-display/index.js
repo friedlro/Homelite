@@ -4,6 +4,8 @@ const crypto = require('crypto');
 
 const MAXP = 8, MAXT = 12, MAXMSG = 480;
 const KINDS = ['value', 'toggle', 'state'];
+const ICONS = (() => { try { return require('./icons.json'); } catch { return []; } })();   // Symbole für Displays mit moderner Oberfläche (icons.json, erzeugt aus den Tabler-Icons)
+const ICON_IDS = new Set(ICONS.map((i) => i.id));
 const clean = (s, n) => String(s == null ? '' : s).replace(/[\r\n|=]/g, ' ').trim().slice(0, n);
 const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 20);
 
@@ -23,7 +25,7 @@ module.exports = (api) => {
     const id = slug(d.id) || 'display1';
     const pages = (Array.isArray(d.pages) ? d.pages : []).slice(0, MAXP).map((p) => ({
       name: clean(p.name, 16) || 'Seite',
-      tiles: (Array.isArray(p.tiles) ? p.tiles : []).slice(0, MAXT).map((t) => ({ tid: Number(t.tid) || 0, dev: String(t.dev || ''), label: clean(t.label, 20), unit: clean(t.unit, 6), kind: KINDS.includes(t.kind) ? t.kind : 'value', dec: Math.min(3, Math.max(0, Number(t.dec) || 0)), delta: Math.max(0, Number(t.delta) || 0) })),
+      tiles: (Array.isArray(p.tiles) ? p.tiles : []).slice(0, MAXT).map((t) => ({ tid: Number(t.tid) || 0, dev: String(t.dev || ''), label: clean(t.label, 20), unit: clean(t.unit, 6), kind: KINDS.includes(t.kind) ? t.kind : 'value', icon: ICON_IDS.has(t.icon) ? t.icon : '', dec: Math.min(3, Math.max(0, Number(t.dec) || 0)), delta: Math.max(0, Number(t.delta) || 0) })),
     }));
     let next = Math.max(0, ...pages.flatMap((p) => p.tiles.map((t) => t.tid)));
     for (const p of pages) for (const t of p.tiles) if (!t.tid) t.tid = ++next;
@@ -31,7 +33,7 @@ module.exports = (api) => {
     return { id, name: clean(d.name, 30) || id, brightness: Math.min(100, Math.max(1, Number(d.brightness) || 80)), pages,
       night: { enabled: !!n.enabled, from: /^\d\d:\d\d$/.test(n.from) ? n.from : '22:00', to: /^\d\d:\d\d$/.test(n.to) ? n.to : '06:00', level: Math.min(100, Math.max(0, Number(n.level) || 10)) } };
   }
-  const layoutOf = (d) => d.pages.map((p, i) => ({ i, text: `P|${i}|${p.name}\n` + p.tiles.map((t) => `T|${t.tid}|${t.kind}|${t.label}|${t.unit}`).join('\n') }));
+  const layoutOf = (d) => d.pages.map((p, i) => ({ i, text: `P|${i}|${p.name}\n` + p.tiles.map((t) => `T|${t.tid}|${t.kind}|${t.label}|${t.unit}|${t.icon || ''}`).join('\n') }));
   const hashOf = (d) => crypto.createHash('sha1').update(JSON.stringify(layoutOf(d)) ).digest('hex').slice(0, 8);
   const tilesOf = (d) => d.pages.flatMap((p) => p.tiles);
 
@@ -124,7 +126,7 @@ module.exports = (api) => {
   // ---------- Oberfläche ----------
   const view = (d) => { const r = R(d.id); return { ...d, hash: hashOf(d), online: r.online, seen: r.seen, msgs: r.msgs, bytes: r.bytes, saved: r.saved, taps: r.taps, bright: brightnessNow(d) }; };
   const devList = () => api.devices.all().filter((x) => x.plugin !== api.id).map((x) => ({ id: x.id, name: x.name, room: x.room, type: x.type, unit: (x.state_raw && x.state_raw.unit) || '' })).sort((a, b) => (a.room || '').localeCompare(b.room || '', 'de') || a.name.localeCompare(b.name, 'de', { numeric: true }));
-  const model = () => ({ prefix: pre(), displays: load().map(view), devices: devList() });
+  const model = () => ({ prefix: pre(), displays: load().map(view), devices: devList(), icons: ICONS });
   api.route('GET', 'model', () => model());
   api.route('POST', 'display', ({ body }) => {
     const d = normalize(body || {}); const l = load(); const i = l.findIndex((x) => x.id === (body.origId || d.id));

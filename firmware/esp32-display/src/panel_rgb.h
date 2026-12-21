@@ -5,6 +5,7 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <Arduino_GFX_Library.h>
+#include <clib/u8g2.h>  // nur für die Schriftdaten (u8g2_font_*), Umlaute inklusive
 
 #ifndef PANEL_W
 #define PANEL_W 480
@@ -71,12 +72,66 @@ class RgbTft {
   void fillRect(int x, int y, int w, int h, uint16_t c) { g->fillRect(x, y, w, h, c); }
   void fillCircle(int x, int y, int r, uint16_t c) { g->fillCircle(x, y, r, c); }
 
+  // ---- Moderne Darstellung: glatte U8g2-Schriften (mit Umlauten), geglättete Rundungen, Symbole ----
+  static uint16_t mix(uint16_t a, uint16_t b, int t) {  // a -> b, t = 0..255 (RGB565)
+    int ra = a >> 11, ga = (a >> 5) & 63, ba = a & 31, rb = b >> 11, gb = (b >> 5) & 63, bb = b & 31;
+    return (uint16_t)((((ra * (255 - t) + rb * t) / 255) << 11) | (((ga * (255 - t) + gb * t) / 255) << 5) | ((ba * (255 - t) + bb * t) / 255));
+  }
+  int uAsc = 0;  // Höhe über der Grundlinie der aktuellen Schrift
+  static void uFontOn(Arduino_GFX* d, const uint8_t* f, int& asc) {
+    d->setFont(f);
+    d->setTextSize(1);
+    d->setUTF8Print(true);
+    int16_t x1, y1; uint16_t w, h;
+    d->getTextBounds("Ag0", 0, 0, &x1, &y1, &w, &h);
+    asc = -y1;
+  }
+  static int uWidthOn(Arduino_GFX* d, const String& t) { int16_t x1, y1; uint16_t w, h; d->getTextBounds(t.c_str(), 0, 0, &x1, &y1, &w, &h); return w; }
+  // Text mit Oberkante bei y; ax: 0 links, 1 Mitte, 2 rechts (nur horizontal)
+  static void uTextOn(Arduino_GFX* d, const String& t, int x, int y, uint16_t c, int ax, int asc) {
+    int w = uWidthOn(d, t);
+    int px = ax == 1 ? x - w / 2 : ax == 2 ? x - w : x;
+    d->setTextColor(c);
+    d->setCursor(px, y + asc);
+    d->print(t);
+  }
+  void uFont(const uint8_t* f) { uFontOn(g, f, uAsc); }
+  int uWidth(const String& t) { return uWidthOn(g, t); }
+  void uText(const String& t, int x, int y, uint16_t c, int ax = 0) { uTextOn(g, t, x, y, c, ax, uAsc); }
+  // Fläche mit geglätteten Rundungen (r <= min(w,h)/2); bgc = Farbe dahinter (für das Mischen der Randpixel)
+  void fillRoundAA(int x, int y, int w, int h, int r, uint16_t c, uint16_t bgc) {
+    if (r > w / 2) r = w / 2;
+    if (r > h / 2) r = h / 2;
+    if (r <= 1) { g->fillRect(x, y, w, h, c); return; }
+    if (w - 2 * r > 0) g->fillRect(x + r, y, w - 2 * r, h, c);
+    if (h - 2 * r > 0) { g->fillRect(x, y + r, r, h - 2 * r, c); g->fillRect(x + w - r, y + r, r, h - 2 * r, c); }
+    if (r > 40) return;
+    uint16_t buf[40 * 40];
+    for (int q = 0; q < 4; q++) {  // 0 oben links, 1 oben rechts, 2 unten links, 3 unten rechts
+      for (int j = 0; j < r; j++) for (int i = 0; i < r; i++) {
+        float dx = (q & 1) ? (i + 0.5f) : (r - i - 0.5f), dy = (q & 2) ? (j + 0.5f) : (r - j - 0.5f);
+        float d = sqrtf(dx * dx + dy * dy), cov = (float)r - d + 0.5f;
+        cov = cov < 0 ? 0 : cov > 1 ? 1 : cov;
+        buf[j * r + i] = mix(bgc, c, (int)(cov * 255));
+      }
+      g->draw16bitRGBBitmap(x + ((q & 1) ? w - r : 0), y + ((q & 2) ? h - r : 0), buf, r, r);
+    }
+  }
+  // 8-Bit-Transparenzmaske (PROGMEM) in Farbe fg über bgc zeichnen
+  void drawMask(int x, int y, int w, int h, const uint8_t* mask, uint16_t fgc, uint16_t bgc) {
+    uint16_t buf[32 * 32];
+    for (int i = 0; i < w * h && i < 32 * 32; i++) buf[i] = mix(bgc, fgc, pgm_read_byte(mask + i));
+    g->draw16bitRGBBitmap(x, y, buf, w, h);
+  }
+
   // Text mit Anker (wie TFT_eSPI-drawString) auf einer beliebigen Zeichenfläche
   static void text(Arduino_GFX* d, const String& t, int x, int y, int font, uint16_t f, uint16_t b, uint8_t dat) {
     int s = fontSize(font), w = (int)t.length() * 6 * s - s, h = 7 * s;  // 5x7-Schrift, 1 Spalte Abstand
     int px = x, py = y;
     switch (dat % 3) { case 1: px = x - w / 2; break; case 2: px = x - w; break; default: break; }
     switch (dat / 3) { case 1: py = y - h / 2; break; case 2: py = y - h; break; default: break; }
+    d->setFont((const GFXfont*)nullptr);  // eingebaute 5x7-Schrift (die glatten Schriften der modernen Oberfläche abschalten)
+    d->setUTF8Print(false);
     d->setTextSize(s);
     d->setTextColor(f, b);
     d->setCursor(px, py);
@@ -100,6 +155,9 @@ class RgbSprite {
   void setTextDatum(uint8_t d) { datum = d; }
   void setTextColor(uint16_t f, uint16_t b = TFT_BLACK) { fg = f; bg = b; }
   void drawString(const String& t, int x, int y, int font) { if (cv) RgbTft::text(cv, t, x, y, font, fg, bg, datum); }
+  int uAsc = 0;
+  void uFont(const uint8_t* f) { if (cv) RgbTft::uFontOn(cv, f, uAsc); }
+  void uText(const String& t, int x, int y, uint16_t c, int ax = 0) { if (cv) RgbTft::uTextOn(cv, t, x, y, c, ax, uAsc); }
   void pushSprite(int x, int y) { if (cv) tft->g->draw16bitRGBBitmap(x, y, cv->getFramebuffer(), W, H); }
 
  private:

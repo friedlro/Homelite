@@ -1,0 +1,182 @@
+[
+ {
+  "id": "bulb",
+  "label": "Licht"
+ },
+ {
+  "id": "lamp",
+  "label": "Lampe"
+ },
+ {
+  "id": "plug",
+  "label": "Steckdose"
+ },
+ {
+  "id": "power",
+  "label": "Ein/Aus"
+ },
+ {
+  "id": "thermometer",
+  "label": "Temperatur"
+ },
+ {
+  "id": "droplet",
+  "label": "Feuchte"
+ },
+ {
+  "id": "wind",
+  "label": "Luft / Wind"
+ },
+ {
+  "id": "sun",
+  "label": "Sonne"
+ },
+ {
+  "id": "moon",
+  "label": "Nacht"
+ },
+ {
+  "id": "bolt",
+  "label": "Strom"
+ },
+ {
+  "id": "battery-3",
+  "label": "Akku"
+ },
+ {
+  "id": "car",
+  "label": "Auto"
+ },
+ {
+  "id": "home",
+  "label": "Haus"
+ },
+ {
+  "id": "window",
+  "label": "Fenster"
+ },
+ {
+  "id": "door",
+  "label": "Tür"
+ },
+ {
+  "id": "layout-rows",
+  "label": "Jalousie"
+ },
+ {
+  "id": "flame",
+  "label": "Heizung"
+ },
+ {
+  "id": "snowflake",
+  "label": "Kälte"
+ },
+ {
+  "id": "propeller",
+  "label": "Lüfter"
+ },
+ {
+  "id": "device-tv",
+  "label": "Fernseher"
+ },
+ {
+  "id": "radio",
+  "label": "Radio"
+ },
+ {
+  "id": "music",
+  "label": "Musik"
+ },
+ {
+  "id": "run",
+  "label": "Bewegung"
+ },
+ {
+  "id": "lock",
+  "label": "Schloss zu"
+ },
+ {
+  "id": "lock-open",
+  "label": "Schloss offen"
+ },
+ {
+  "id": "charging-pile",
+  "label": "Wallbox"
+ },
+ {
+  "id": "chart-bar",
+  "label": "Diagramm"
+ },
+ {
+  "id": "cloud",
+  "label": "Wolke"
+ },
+ {
+  "id": "cloud-rain",
+  "label": "Regen"
+ },
+ {
+  "id": "wifi",
+  "label": "WLAN"
+ },
+ {
+  "id": "camera",
+  "label": "Kamera"
+ },
+ {
+  "id": "bell",
+  "label": "Klingel"
+ },
+ {
+  "id": "shield",
+  "label": "Alarm"
+ },
+ {
+  "id": "bed",
+  "label": "Bett"
+ },
+ {
+  "id": "sofa",
+  "label": "Sofa"
+ },
+ {
+  "id": "bath",
+  "label": "Bad"
+ },
+ {
+  "id": "tools-kitchen-2",
+  "label": "Küche"
+ },
+ {
+  "id": "coffee",
+  "label": "Kaffee"
+ },
+ {
+  "id": "wash-machine",
+  "label": "Waschmaschine"
+ },
+ {
+  "id": "gauge",
+  "label": "Messwert"
+ },
+ {
+  "id": "plant",
+  "label": "Pflanze"
+ },
+ {
+  "id": "fridge",
+  "label": "Kühlschrank"
+ },
+ {
+  "id": "umbrella",
+  "label": "Regenschirm"
+ },
+ {
+  "id": "air-conditioning",
+  "label": "Klimaanlage"
+ },
+ {
+  "id": "device-speaker",
+  "label": "Lautsprecher"
+ }
+]

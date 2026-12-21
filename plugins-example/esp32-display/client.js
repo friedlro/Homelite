@@ -23,11 +23,12 @@
           h('select', { onchange: (e) => { t.dev = e.target.value; const x = M.devices.find((v) => v.id === t.dev); if (x && !t.label) { t.label = x.name.slice(0, 20); drawPages(); } if (x && !t.unit && x.unit) t.unit = x.unit; if (x && ['switch', 'light'].includes(x.type)) t.kind = 'toggle'; } }, ...devOpts(t.dev)),
           h('input', { value: t.label, placeholder: 'Beschriftung', style: 'width:130px', oninput: (e) => { t.label = e.target.value; } }),
           h('select', { onchange: (e) => { t.kind = e.target.value; } }, ...Object.entries(KIND).map(([k, l]) => h('option', { value: k, selected: t.kind === k }, l))),
+          h('select', { title: 'Symbol (nur Displays mit moderner Oberfläche, z. B. Guition 4848)', onchange: (e) => { t.icon = e.target.value; } }, h('option', { value: '' }, 'Symbol: automatisch'), ...(M.icons || []).map((i) => h('option', { value: i.id, selected: t.icon === i.id }, i.label))),
           h('input', { value: t.unit || '', placeholder: 'Einheit', style: 'width:60px', oninput: (e) => { t.unit = e.target.value; } }),
           h('input', { type: 'number', value: t.dec || 0, min: 0, max: 3, title: 'Nachkommastellen', style: 'width:52px', oninput: (e) => { t.dec = Number(e.target.value); } }),
           h('input', { type: 'number', value: t.delta || 0, min: 0, step: 'any', title: 'Mindeständerung: kleinere Änderungen werden nicht gesendet', placeholder: 'Δ', style: 'width:60px', oninput: (e) => { t.delta = Number(e.target.value); } }),
           h('button', { class: 'sm danger', onclick: () => { p.tiles.splice(ti, 1); drawPages(); } }, '✕'))),
-        p.tiles.length < 12 ? h('button', { class: 'sm', style: 'margin-top:6px', onclick: () => { p.tiles.push({ tid: 0, dev: '', label: '', unit: '', kind: 'value', dec: 0, delta: 0 }); drawPages(); } }, '➕ Kachel') : h('span', { class: 'hint' }, 'Höchstens 12 Kacheln je Seite'))),
+        p.tiles.length < 12 ? h('button', { class: 'sm', style: 'margin-top:6px', onclick: () => { p.tiles.push({ tid: 0, dev: '', label: '', unit: '', kind: 'value', icon: '', dec: 0, delta: 0 }); drawPages(); } }, '➕ Kachel') : h('span', { class: 'hint' }, 'Höchstens 12 Kacheln je Seite'))),
       d.pages.length < 8 ? h('button', { class: 'sm', onclick: () => { d.pages.push({ name: 'Seite ' + (d.pages.length + 1), tiles: [] }); drawPages(); } }, '➕ Seite') : null);
     }
     drawPages();

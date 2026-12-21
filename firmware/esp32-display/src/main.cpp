@@ -7,7 +7,7 @@
 //   ESP32 -> HomeLite:  <Präfix>/<ID>/status  online|offline (retained, Last Will)
 //                       <Präfix>/<ID>/hello   gespeicherter Layout-Hash (leer = keiner)
 //                       <Präfix>/<ID>/tap     Kachel-Nummer (tid)
-//   HomeLite -> ESP32:  <Präfix>/<ID>/layout/<n>   Seite n:  H|hash|anzahl  /  P|n|name  /  T|tid|art|label|einheit
+//   HomeLite -> ESP32:  <Präfix>/<ID>/layout/<n>   Seite n:  H|hash|anzahl  /  P|n|name  /  T|tid|art|label|einheit|symbol
 //                       <Präfix>/<ID>/v            Werte:    <tid>=<wert> je Zeile
 //                       <Präfix>/<ID>/cfg          b=<Helligkeit 0-100>  (wirkt nur mit PWM-Hintergrundlicht, Flag TFT_BL)
 // Seiten und Kacheln werden in HomeLite zusammengestellt; die Firmware zeichnet sie nur.
@@ -47,6 +47,7 @@
 
 #define RGB(r, g, b) ((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3))
 static uint16_t C_BG, C_HEAD, C_TILE, C_SUB, C_TXT, C_ON, C_OFF, C_BTN, C_WARN, C_ERR;
+static uint16_t C_ICO, C_ICO_ON, C_DOT, C_AMB, C_GRN, C_ONTXT, C_ONSUB;  // nur moderne Oberfläche (PANEL_RGB)
 static bool themeLight = false;
 static void applyTheme(bool light) {
   themeLight = light;
@@ -58,6 +59,17 @@ static void applyTheme(bool light) {
     C_TILE = RGB(32, 52, 96); C_OFF = RGB(70, 76, 92); C_BTN = RGB(48, 70, 120);
   }
   C_ON = RGB(30, 150, 80); C_WARN = RGB(200, 140, 20); C_ERR = RGB(200, 50, 50);
+#if defined(PANEL_RGB)
+  if (light) {
+    C_BG = RGB(238, 241, 246); C_HEAD = C_BG; C_TILE = RGB(255, 255, 255); C_SUB = RGB(106, 115, 136); C_TXT = RGB(18, 24, 43);
+    C_ICO = RGB(230, 234, 242); C_DOT = RGB(195, 202, 216);
+  } else {
+    C_BG = RGB(11, 14, 20); C_HEAD = C_BG; C_TILE = RGB(23, 28, 40); C_SUB = RGB(139, 147, 167); C_TXT = RGB(242, 244, 248);
+    C_ICO = RGB(37, 44, 61); C_DOT = RGB(58, 66, 88);
+  }
+  C_AMB = RGB(255, 196, 64); C_GRN = RGB(47, 191, 138); C_ONTXT = RGB(27, 22, 8); C_ONSUB = RGB(90, 71, 16); C_ICO_ON = RGB(229, 177, 57);
+  C_ERR = RGB(220, 70, 70); C_WARN = RGB(255, 170, 40);
+#endif
 }
 
 static const int MAXP = 8;    // Seiten (wie im Plugin)
@@ -68,7 +80,7 @@ TFT_eSPI tft = TFT_eSPI();
 // Geometrie wird aus der Displaygröße berechnet (computeGeometry), damit alle Auflösungen/Ausrichtungen passen
 static int SCR_W, SCR_H;
 static int COLS, ROWS, TILE_W, TILE_H, TILE_GX, TILE_GY, TILE_X0;
-static const int TILE_Y0 = 44, GAP = 5;
+static int TILE_Y0 = 44, GAP = 5;
 static int FTR_Y, FTR_H, BTN_W, KAL_X, PREV_X, NEXT_X;
 
 static void computeGeometry() {
@@ -87,6 +99,17 @@ static void computeGeometry() {
   KAL_X = 8;
   PREV_X = KAL_X + BTN_W + 8;
   NEXT_X = SCR_W - 8 - BTN_W;
+#if defined(PANEL_RGB)  // moderne Oberfläche: größere Abstände, Kopfzeile 56 px, unten nur Seitenpunkte
+  GAP = 8;
+  TILE_Y0 = 58;
+  FTR_H = 36;
+  FTR_Y = SCR_H - FTR_H;
+  TILE_W = (SCR_W - 20 - (COLS - 1) * GAP) / COLS;
+  TILE_H = (FTR_Y - 6 - TILE_Y0 - (ROWS - 1) * GAP) / ROWS;
+  TILE_GX = TILE_W + GAP;
+  TILE_GY = TILE_H + GAP;
+  TILE_X0 = (SCR_W - (COLS * TILE_W + (COLS - 1) * GAP)) / 2;
+#endif
 }
 
 Preferences prefs;
@@ -98,6 +121,7 @@ static bool saverOn = false;  // Bildschirmschoner aktiv: normale Zeichenfunktio
 enum Kind : uint8_t { K_VALUE, K_TOGGLE, K_STATE };
 struct Tile {
   uint16_t tid = 0;
+  int8_t icon = -1;  // Symbol (Index in ICON_NAMES), -1 = Standard je Kachelart
   Kind kind = K_VALUE;
   String label, unit, val = "-";
 };
@@ -106,6 +130,13 @@ struct Page {
   Tile tiles[MAXT];
   uint8_t n = 0;
 };
+#if defined(PANEL_RGB)
+#include "icons.h"
+static int8_t iconIndex(const String& n) {
+  for (int i = 0; i < ICON_COUNT; i++) if (n == ICON_NAMES[i]) return i;
+  return -1;
+}
+#endif
 static Page pages[MAXP];
 static String pageRaw[MAXP];     // Rohtext der Layout-Nachrichten (zum Speichern im Flash)
 static int nPages = 0;           // gültig, wenn layoutOk
@@ -185,8 +216,8 @@ static void applyLayoutPage(const String& text, int n) {
     p = e + 1;
     line.trim();
     if (!line.length()) continue;
-    String f[5];
-    int c = splitFields(line, '|', f, 5);
+    String f[6];
+    int c = splitFields(line, '|', f, 6);
     if (f[0] == "H" && c >= 3) {
       pendingHash = f[1];
       pagesExpected = constrain(f[2].toInt(), 0, MAXP);
@@ -203,6 +234,9 @@ static void applyLayoutPage(const String& text, int n) {
       t.kind = f[2] == "toggle" ? K_TOGGLE : (f[2] == "state" ? K_STATE : K_VALUE);
       t.label = f[3];
       t.unit = c >= 5 ? f[4] : String("");
+#if defined(PANEL_RGB)
+      t.icon = c >= 6 ? iconIndex(f[5]) : -1;
+#endif
       t.val = "-";
     }
   }
@@ -240,8 +274,18 @@ static String statusText() {
   return "";
 }
 
+#if defined(PANEL_RGB)
+static void drawPage();
+static void handleTap(int16_t x, int16_t y);
+#include "ui_modern.h"
+#endif
+
 static void drawHeader() {
   if (saverOn) return;
+#if defined(PANEL_RGB)
+  drawHeaderModern();
+  return;
+#endif
   tft.fillRect(0, 0, SCR_W, 36, C_HEAD);
   tft.setTextDatum(ML_DATUM);
   tft.setTextColor(C_TXT, C_HEAD);
@@ -263,6 +307,10 @@ static void drawTile(int pi, int ti) {
   Tile& t = pages[pi].tiles[ti];
   int x, y;
   tileRect(ti, x, y);
+#if defined(PANEL_RGB)
+  drawTileModern(t, x, y);
+  return;
+#endif
   bool bin = (t.kind != K_VALUE) && (t.val == "1" || t.val == "0");
   uint16_t col = bin ? (t.val == "1" ? C_ON : C_OFF) : C_TILE;
   tft.fillRoundRect(x, y, TILE_W, TILE_H, 8, col);
@@ -280,6 +328,10 @@ static void drawTile(int pi, int ti) {
 }
 
 static void drawFooter() {
+#if defined(PANEL_RGB)
+  drawFooterModern();
+  return;
+#endif
   auto btn = [](int x, int w, const char* label, uint16_t col) {
     tft.fillRoundRect(x, FTR_Y, w, FTR_H, 6, col);
     tft.setTextColor(TFT_WHITE, col);
@@ -536,6 +588,9 @@ static int flashPage = -1, flashTileIdx = -1;
 static uint32_t flashUntil = 0;
 
 static void handleTap(int16_t x, int16_t y) {
+#if defined(PANEL_RGB)
+  if (y >= FTR_Y) { pageStep(x < SCR_W / 2 ? -1 : 1); return; }  // Seitenpunkte: links zurück, rechts weiter
+#endif
   if (y >= FTR_Y) {
     if (HAS_CAL && x < KAL_X + BTN_W + 4) { calibrateTouch(); drawPage(); }
     else if (layoutOk && nPages > 1 && x >= PREV_X && x < PREV_X + BTN_W) { curPage = (curPage + nPages - 1) % nPages; drawPage(); }
@@ -553,8 +608,13 @@ static void handleTap(int16_t x, int16_t y) {
     mqtt.publish(tTopic("tap").c_str(), String(t.tid).c_str(), false);
     int bx, by;
     tileRect(i, bx, by);
+#if defined(PANEL_RGB)
+    tft.drawRoundRect(bx, by, TILE_W, TILE_H, 16, C_WARN);  // Rückmeldung bis der neue Wert eintrifft
+    tft.drawRoundRect(bx + 1, by + 1, TILE_W - 2, TILE_H - 2, 15, C_WARN);
+#else
     tft.drawRoundRect(bx, by, TILE_W, TILE_H, 8, C_WARN);  // Rückmeldung bis der neue Wert eintrifft
     tft.drawRoundRect(bx + 1, by + 1, TILE_W - 2, TILE_H - 2, 7, C_WARN);
+#endif
     flashPage = curPage;
     flashTileIdx = i;
     flashUntil = millis() + 700;
@@ -594,6 +654,13 @@ static void renderClock() {
   if (key == sprKey) return;  // nichts neu zeichnen, solange sich Minute und Datum nicht ändern
   sprKey = key;
   spr.fillSprite(TFT_BLACK);
+#if defined(PANEL_RGB)  // moderne Oberfläche: große glatte Ziffern
+  spr.uFont(u8g2_font_logisoso62_tn);
+  spr.uText(synced ? String(tbuf) : String("--:--"), SPR_W / 2, 2, RGB(235, 238, 246), 1);
+  spr.uFont(u8g2_font_helvR18_tf);
+  spr.uText(dbuf, SPR_W / 2, 76, RGB(139, 147, 167), 1);
+  return;
+#endif
   spr.setTextDatum(TC_DATUM);
   spr.setTextColor(RGB(220, 225, 240), TFT_BLACK);
   // Font 7 (große Ziffern) kennt nur Ziffern und ':'; vor der Synchronisierung deshalb Font 4
@@ -740,12 +807,20 @@ void loop() {
     if (saverOn) {
       exitSaver();
       wasDown = true;  // diese Berührung weckt nur auf und löst keine Kachel aus
+#if defined(PANEL_RGB)
+      gestureSwallow();
+#endif
     }
   }
+#if defined(PANEL_RGB)
+  gestureUpdate(down, x, y);  // Tippen beim Loslassen, Wischen blättert
+  (void)lastTap;
+#else
   if (down && !wasDown && millis() - lastTap > 200) {
     lastTap = millis();
     handleTap(x, y);
   }
+#endif
   wasDown = down;
 
   if (S.ssid.length() && WiFi.status() != WL_CONNECTED && millis() - lastTry > 10000) {
@@ -766,6 +841,9 @@ void loop() {
   }
 
   checkAutoTheme();
+#if defined(PANEL_RGB)
+  headerClockTick();
+#endif
 
   // Bildschirmschoner: nach Ruhezeit starten, solange er läuft die Uhr bewegen
   if (S.saverAfter > 0 && !saverOn && millis() - lastActivity > (uint32_t)S.saverAfter * 1000UL) enterSaver();

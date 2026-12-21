@@ -20,6 +20,7 @@ Der ESP32 braucht kein JSON, kein HTTP, kein HomeLite-Passwort und keinen KI-Zug
   zeigt Uhrzeit und Datum, die langsam über den ganzen Bildschirm wandern. Berührung weckt auf (löst keine Kachel aus).
   Die Uhrzeit kommt per NTP (Zeitzone `TZ_INFO`, Standard Österreich mit Sommerzeit), der ESP32 braucht dafür Internetzugang.
 - Last Will `offline` (retained); beim Wiederverbinden wird `hello` erneut gesendet
+- **Moderne Oberfläche beim `guition4848` (Firmware 1.4.0):** abgerundete Kacheln mit Symbol und glatter Schrift (U8g2-Schriften mit Umlauten), Uhr in der Kopfzeile, eingeschaltete Schalter gelb, Seitenpunkte unten, Blättern durch Wischen, Bildschirmschoner mit großer Uhr. Die Symbole (45 Stück, aus den Tabler-Icons) wählt man je Kachel im Plugin; ohne Auswahl gilt ein Standardsymbol. Die SPI-Umgebungen behalten die bisherige Darstellung.
 - **Einrichtung und Einstellungen im Browser (Web-Admin, Firmware 1.3.0):** Alles Wichtige wird zur Laufzeit im Flash gespeichert, `config.h` ist nur noch eine optionale Vorgabe.
   Ohne WLAN-Daten (oder wenn das WLAN nicht erreichbar ist) öffnet das Display das offene WLAN **`HomeLite-Panel`** und leitet jede Webseite auf `http://192.168.4.1` um (Captive Portal).
   Im Heimnetz ist dieselbe Seite unter `http://<IP-des-Displays>/` bzw. `http://panel-<Display-ID>.local/` erreichbar (die IP steht auf dem Display, solange noch kein Layout da ist).
@@ -158,7 +159,8 @@ pio run -e guition4848 -t upload
 Ein `include/config.h` ist nicht mehr nötig; WLAN und HomeLite trägst du danach auf der Web-Admin-Seite ein.
 Unterschiede zu den SPI-Umgebungen:
 - Kein Kalibrieren nötig (der GT911 liefert fertige Koordinaten, die Schaltfläche „Kal." entfällt).
-- Die Texte nutzen die eingebaute 5×7-Schrift in drei Größen (Umlaute werden wie bisher zu ae/oe/ue/ss). Größen ändern: `-DFONT_SCALE_2=…`, `-DFONT_SCALE_4=…`, `-DFONT_SCALE_7=…` in `platformio.ini`.
+- Die Kacheln, die Kopfzeile und der Bildschirmschoner nutzen glatte U8g2-Schriften mit Umlauten (Bibliothek `U8g2`, nur für die Schriftdaten). Die Einrichtungs- und Warteseiten verwenden noch die eingebaute 5×7-Schrift (Größen: `-DFONT_SCALE_2=…`, `-DFONT_SCALE_4=…`, `-DFONT_SCALE_7=…`).
+- Symbole neu erzeugen oder erweitern: `python3 tools/gen_icons.py <…/node_modules/@tabler/icons/icons/outline>` (schreibt `src/icons.h` und die Auswahlliste `icons.json` des Plugins; Liste in `tools/gen_icons.py`).
 - 480×480 ergibt 4 Spalten × 3 Reihen, also die vollen 12 Kacheln je Seite.
 - Flackert oder rauscht das Bild: Pixeltakt senken (`-DRGB_PCLK_HZ=9000000`). Sind die Berührungen gespiegelt oder vertauscht: `-DTOUCH_FLIP_X`, `-DTOUCH_FLIP_Y` bzw. `-DTOUCH_SWAP_XY`.
 - Der Bildschirmschoner zeichnet die wandernde Uhr in einen Zwischenspeicher (PSRAM), das Modul braucht deshalb die Variante mit PSRAM (Standard bei diesem Board).
