@@ -20,6 +20,7 @@ Der ESP32 braucht kein JSON, kein HTTP, kein HomeLite-Passwort und keinen KI-Zug
   zeigt Uhrzeit und Datum, die langsam über den ganzen Bildschirm wandern. Berührung weckt auf (löst keine Kachel aus).
   Die Uhrzeit kommt per NTP (Zeitzone `TZ_INFO`, Standard Österreich mit Sommerzeit), der ESP32 braucht dafür Internetzugang.
 - Last Will `offline` (retained); beim Wiederverbinden wird `hello` erneut gesendet
+- **Kamera-Ansicht beim `guition4848` (Firmware 1.5.0):** Kachel-Art `camera`; Tippen öffnet das Bild im Vollbild (JPEG per MQTT als Base64, Dekodierung mit JPEGDEC), Tippen schließt. MQTT-Puffer 44 kB nur bei diesem Board.
 - **Moderne Oberfläche beim `guition4848` (Firmware 1.4.0):** abgerundete Kacheln mit Symbol und glatter Schrift (U8g2-Schriften mit Umlauten), Uhr in der Kopfzeile, eingeschaltete Schalter gelb, Seitenpunkte unten, Blättern durch Wischen, Bildschirmschoner mit großer Uhr. Die Symbole (45 Stück, aus den Tabler-Icons) wählt man je Kachel im Plugin; ohne Auswahl gilt ein Standardsymbol. Die SPI-Umgebungen behalten die bisherige Darstellung.
 - **Einrichtung und Einstellungen im Browser (Web-Admin, Firmware 1.3.0):** Alles Wichtige wird zur Laufzeit im Flash gespeichert, `config.h` ist nur noch eine optionale Vorgabe.
   Ohne WLAN-Daten (oder wenn das WLAN nicht erreichbar ist) öffnet das Display das offene WLAN **`HomeLite-Panel`** und leitet jede Webseite auf `http://192.168.4.1` um (Captive Portal).

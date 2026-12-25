@@ -116,9 +116,11 @@ Preferences prefs;
 WiFiClient wifi;
 PubSubClient mqtt(wifi);
 static bool saverOn = false;  // Bildschirmschoner aktiv: normale Zeichenfunktionen schweigen
+static uint32_t lastActivity = 0;  // letzte Berührung (Bildschirmschoner, Kameraansicht)
+static bool camView = false;  // Kamerabild im Vollbild (nur RGB-Panel): normale Zeichenfunktionen schweigen ebenfalls
 
 // ---------- Layout ----------
-enum Kind : uint8_t { K_VALUE, K_TOGGLE, K_STATE };
+enum Kind : uint8_t { K_VALUE, K_TOGGLE, K_STATE, K_CAMERA };
 struct Tile {
   uint16_t tid = 0;
   int8_t icon = -1;  // Symbol (Index in ICON_NAMES), -1 = Standard je Kachelart
@@ -231,7 +233,7 @@ static void applyLayoutPage(const String& text, int n) {
     } else if (f[0] == "T" && c >= 4 && cur >= 0 && cur < MAXP && pages[cur].n < MAXT) {
       Tile& t = pages[cur].tiles[pages[cur].n++];
       t.tid = f[1].toInt();
-      t.kind = f[2] == "toggle" ? K_TOGGLE : (f[2] == "state" ? K_STATE : K_VALUE);
+      t.kind = f[2] == "toggle" ? K_TOGGLE : (f[2] == "state" ? K_STATE : (f[2] == "camera" ? K_CAMERA : K_VALUE));
       t.label = f[3];
       t.unit = c >= 5 ? f[4] : String("");
 #if defined(PANEL_RGB)
@@ -278,10 +280,11 @@ static String statusText() {
 static void drawPage();
 static void handleTap(int16_t x, int16_t y);
 #include "ui_modern.h"
+#include "camview.h"
 #endif
 
 static void drawHeader() {
-  if (saverOn) return;
+  if (saverOn || camView) return;
 #if defined(PANEL_RGB)
   drawHeaderModern();
   return;
@@ -303,7 +306,7 @@ static void tileRect(int ti, int& x, int& y) {
 }
 
 static void drawTile(int pi, int ti) {
-  if (saverOn || pi != curPage || pi >= nPages || ti >= pages[pi].n) return;
+  if (saverOn || camView || pi != curPage || pi >= nPages || ti >= pages[pi].n) return;
   Tile& t = pages[pi].tiles[ti];
   int x, y;
   tileRect(ti, x, y);
@@ -351,7 +354,7 @@ static void drawFooter() {
 }
 
 static void drawPage() {
-  if (saverOn) return;
+  if (saverOn || camView) return;
   tft.fillScreen(C_BG);
   drawHeader();
   if (!layoutOk || nPages == 0) {
@@ -430,6 +433,9 @@ static void mqttCallback(char* topic, byte* payload, unsigned int len) {
   String base = tTopic("");
   if (!t.startsWith(base)) return;
   String sub = t.substring(base.length());
+#if defined(PANEL_RGB)
+  if (sub == "img") { camFrame(payload, len); return; }
+#endif
   String body;
   body.reserve(len + 1);
   for (unsigned int i = 0; i < len; i++) body += (char)payload[i];
@@ -452,6 +458,9 @@ static void mqttConnect() {
   mqtt.subscribe(tTopic("layout/+").c_str());
   mqtt.subscribe(tTopic("v").c_str());
   mqtt.subscribe(tTopic("cfg").c_str());
+#if defined(PANEL_RGB)
+  mqtt.subscribe(tTopic("img").c_str());  // Kamerabilder (tid|nr|JPEG als Base64)
+#endif
   mqtt.publish(will.c_str(), "online", true);
   // Hash nur melden, wenn das gespeicherte Layout vollständig geladen ist
   String h = layoutOk ? layoutHash : String("");
@@ -589,6 +598,7 @@ static uint32_t flashUntil = 0;
 
 static void handleTap(int16_t x, int16_t y) {
 #if defined(PANEL_RGB)
+  if (camView) { camClose(); return; }  // Tippen schließt die Kameraansicht
   if (y >= FTR_Y) { pageStep(x < SCR_W / 2 ? -1 : 1); return; }  // Seitenpunkte: links zurück, rechts weiter
 #endif
   if (y >= FTR_Y) {
@@ -603,6 +613,9 @@ static void handleTap(int16_t x, int16_t y) {
     tileRect(i, tx, ty);
     if (x < tx || x >= tx + TILE_W || y < ty || y >= ty + TILE_H) continue;
     Tile& t = pages[curPage].tiles[i];
+#if defined(PANEL_RGB)
+    if (t.kind == K_CAMERA) { camOpen(t); return; }
+#endif
     if (t.kind != K_TOGGLE) return;
     if (!mqtt.connected()) return;
     mqtt.publish(tTopic("tap").c_str(), String(t.tid).c_str(), false);
@@ -630,7 +643,7 @@ static const int SPR_H = 100;
 static const int SAVER_STEP_MS = 50;
 static TFT_eSprite spr = TFT_eSprite(&tft);
 static int sx = 0, sy = 0, svx = 2, svy = 1;
-static uint32_t lastMove = 0, lastActivity = 0;
+static uint32_t lastMove = 0;
 static String sprKey;
 
 static void renderClock() {
@@ -778,7 +791,11 @@ void setup() {
   lastActivity = millis();
 
   mqtt.setServer(S.mqttHost.c_str(), S.mqttPort);
+#if defined(PANEL_RGB)
+  mqtt.setBufferSize(CAM_MQTT_BUF);  // Kamerabilder kommen als Base64-Text
+#else
   mqtt.setBufferSize(1024);  // Layout-Nachrichten sind länger als der Standardpuffer
+#endif
   mqtt.setKeepAlive(30);
   mqtt.setCallback(mqttCallback);
 
@@ -843,6 +860,7 @@ void loop() {
   checkAutoTheme();
 #if defined(PANEL_RGB)
   headerClockTick();
+  camTick();
 #endif
 
   // Bildschirmschoner: nach Ruhezeit starten, solange er läuft die Uhr bewegen

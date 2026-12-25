@@ -24,7 +24,8 @@ static String fitU(const String& s, int maxW) {  // kürzt auf die Breite maxW (
 
 static int defaultIcon(const Tile& t) {  // Standardsymbol, wenn in HomeLite keines gewählt wurde
   const char* name = "gauge";
-  if (t.kind == K_TOGGLE) name = "bulb";
+  if (t.kind == K_CAMERA) name = "camera";
+  else if (t.kind == K_TOGGLE) name = "bulb";
   else if (t.kind == K_STATE) name = "power";
   else if (t.unit == "°C" || t.unit == "C") name = "thermometer";
   else if (t.unit == "%") name = "droplet";
@@ -61,7 +62,7 @@ static void drawHeaderModern() {
 
 static void headerClockTick() {  // Minutenwechsel -> Uhr in der Kopfzeile aktualisieren
   static uint32_t last = 0;
-  if (saverOn || millis() - last < 5000) return;
+  if (saverOn || camView || millis() - last < 5000) return;
   last = millis();
   struct tm tm;
   if (!getLocalTime(&tm, 0)) return;
@@ -87,7 +88,8 @@ static void drawTileModern(Tile& t, int x, int y) {
   tft.uText(fitU(t.label, TILE_W - 18), x + 12, base - 34 - tft.uAsc, sub);
 
   String v, unit;
-  if (!isVal) v = !known ? String("-") : (on ? String(TR("An", "On")) : String(TR("Aus", "Off")));
+  if (t.kind == K_CAMERA) v = TR("Live", "Live");
+  else if (!isVal) v = !known ? String("-") : (on ? String(TR("An", "On")) : String(TR("Aus", "Off")));
   else { v = t.val; if (known) unit = t.unit; }
   int avail = TILE_W - 20;
   tft.uFont(UF_UNIT);
@@ -118,7 +120,7 @@ static void drawFooterModern() {
 
 // ---------- Bedienung: Tippen beim Loslassen, Wischen blättert ----------
 static void pageStep(int d) {
-  if (!layoutOk || nPages < 2) return;
+  if (camView || !layoutOk || nPages < 2) return;
   curPage = (curPage + nPages + d) % nPages;
   drawPage();
 }

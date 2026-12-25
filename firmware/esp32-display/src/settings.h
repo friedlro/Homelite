@@ -47,7 +47,7 @@
 #define SAVER_BACKLIGHT -1
 #endif
 
-#define FW_VERSION "1.4.0"
+#define FW_VERSION "1.5.0"
 #define AP_NAME "HomeLite-Panel"
 static bool apMode = false;  // Einrichtungs-WLAN aktiv
 

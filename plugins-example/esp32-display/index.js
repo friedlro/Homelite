@@ -1,9 +1,11 @@
 'use strict';
 // ESP32-Display: HomeLite schickt nur Änderungen an einen ESP32 mit Display (Textprotokoll über MQTT, siehe LIESMICH.md).
 const crypto = require('crypto');
+const { spawn } = require('child_process');
 
 const MAXP = 8, MAXT = 12, MAXMSG = 480;
-const KINDS = ['value', 'toggle', 'state'];
+const KINDS = ['value', 'toggle', 'state', 'camera'];
+const CAM_MAXB = 30000;   // größtes JPEG, das das Display annimmt (Base64 passt dann in den 45-kB-Puffer)
 const ICONS = (() => { try { return require('./icons.json'); } catch { return []; } })();   // Symbole für Displays mit moderner Oberfläche (icons.json, erzeugt aus den Tabler-Icons)
 const ICON_IDS = new Set(ICONS.map((i) => i.id));
 const clean = (s, n) => String(s == null ? '' : s).replace(/[\r\n|=]/g, ' ').trim().slice(0, n);
@@ -25,7 +27,7 @@ module.exports = (api) => {
     const id = slug(d.id) || 'display1';
     const pages = (Array.isArray(d.pages) ? d.pages : []).slice(0, MAXP).map((p) => ({
       name: clean(p.name, 16) || 'Seite',
-      tiles: (Array.isArray(p.tiles) ? p.tiles : []).slice(0, MAXT).map((t) => ({ tid: Number(t.tid) || 0, dev: String(t.dev || ''), label: clean(t.label, 20), unit: clean(t.unit, 6), kind: KINDS.includes(t.kind) ? t.kind : 'value', icon: ICON_IDS.has(t.icon) ? t.icon : '', dec: Math.min(3, Math.max(0, Number(t.dec) || 0)), delta: Math.max(0, Number(t.delta) || 0) })),
+      tiles: (Array.isArray(p.tiles) ? p.tiles : []).slice(0, MAXT).map((t) => ({ tid: Number(t.tid) || 0, dev: String(t.dev || ''), label: clean(t.label, 20), unit: clean(t.unit, 6), kind: KINDS.includes(t.kind) ? t.kind : 'value', cam: slug(t.cam), icon: ICON_IDS.has(t.icon) ? t.icon : '', dec: Math.min(3, Math.max(0, Number(t.dec) || 0)), delta: Math.max(0, Number(t.delta) || 0) })),
     }));
     let next = Math.max(0, ...pages.flatMap((p) => p.tiles.map((t) => t.tid)));
     for (const p of pages) for (const t of p.tiles) if (!t.tid) t.tid = ++next;
@@ -36,6 +38,7 @@ module.exports = (api) => {
   const layoutOf = (d) => d.pages.map((p, i) => ({ i, text: `P|${i}|${p.name}\n` + p.tiles.map((t) => `T|${t.tid}|${t.kind}|${t.label}|${t.unit}|${t.icon || ''}`).join('\n') }));
   const hashOf = (d) => crypto.createHash('sha1').update(JSON.stringify(layoutOf(d)) ).digest('hex').slice(0, 8);
   const tilesOf = (d) => d.pages.flatMap((p) => p.tiles);
+  const valueTiles = (d) => tilesOf(d).filter((t) => t.kind !== 'camera');
 
   function fmt(t, dv) {
     if (!dv) return '-';
@@ -87,7 +90,7 @@ module.exports = (api) => {
     const r = R(d.id);
     if (withLayout) for (const p of layoutOf(d)) pub(d, 'layout/' + p.i, (p.i === 0 ? `H|${hashOf(d)}|${d.pages.length}\n` : '') + p.text);
     r.last.clear(); r.lastNum.clear(); r.queue.clear();
-    const e = tilesOf(d).map((t) => [t.tid, fmt(t, api.devices.get(t.dev))]);
+    const e = valueTiles(d).map((t) => [t.tid, fmt(t, api.devices.get(t.dev))]);
     for (const [tid, v] of e) { r.last.set(tid, v); const n = num(v); if (n !== null) r.lastNum.set(tid, n); }
     sendValues(d, e); sendCfg(d, true); push();
   }
@@ -100,13 +103,14 @@ module.exports = (api) => {
 
   // ---------- Empfangen ----------
   function onMsg(t, payload) {
-    const m = new RegExp(`^${pre().replace(/[/\\^$*+?.()|[\]{}]/g, '\\$&')}/([a-z0-9_-]+)/(hello|tap|status)$`).exec(t);
+    const m = new RegExp(`^${pre().replace(/[/\\^$*+?.()|[\]{}]/g, '\\$&')}/([a-z0-9_-]+)/(hello|tap|status|cam)$`).exec(t);
     if (!m) return;
     const d = load().find((x) => x.id === m[1]); if (!d) return;
     const r = R(d.id); const body = String(payload || '').trim(); r.seen = Date.now();
     if (m[2] === 'status') { r.online = /^online/i.test(body); push(); return; }
     r.online = true;
     if (m[2] === 'hello') { sendAll(d, body !== hashOf(d)); return; }   // ESP meldet seinen Layout-Hash; stimmt er, wird nur der Wertestand gesendet
+    if (m[2] === 'cam') { camRequest(d, Number(body)); return; }
     if (m[2] === 'tap') {
       const tile = tilesOf(d).find((x) => x.tid === Number(body)); if (!tile) return;
       r.taps++;
@@ -115,18 +119,87 @@ module.exports = (api) => {
     }
   }
   try {
-    api.mqtt.subscribe(`${pre()}/+/hello`, onMsg); api.mqtt.subscribe(`${pre()}/+/tap`, onMsg); api.mqtt.subscribe(`${pre()}/+/status`, onMsg);
+    api.mqtt.subscribe(`${pre()}/+/hello`, onMsg); api.mqtt.subscribe(`${pre()}/+/tap`, onMsg); api.mqtt.subscribe(`${pre()}/+/status`, onMsg); api.mqtt.subscribe(`${pre()}/+/cam`, onMsg);
   } catch (e) { api.log('warn', 'MQTT nicht verfügbar: ' + e.message); }
 
   api.devices.onState((dev) => {
-    for (const d of load()) for (const t of tilesOf(d)) if (t.dev === dev.id || (api.devices.get(t.dev) || {}).id === dev.id) { if (R(d.id).online) offer(d, t, fmt(t, api.devices.get(t.dev))); }
+    for (const d of load()) for (const t of valueTiles(d)) if (t.dev === dev.id || (api.devices.get(t.dev) || {}).id === dev.id) { if (R(d.id).online) offer(d, t, fmt(t, api.devices.get(t.dev))); }
   });
   api.timer(() => { for (const d of load()) if (R(d.id).online) sendCfg(d, false); }, 60000);
+
+  // ---------- Kameras (Vollbild auf dem Display) ----------
+  // Das Display fragt alle 2 s "cam" mit der Kachel-Nummer; solange Anfragen kommen, läuft ffmpeg und jedes Bild geht als
+  // "<Präfix>/<ID>/img" = "<tid>|<Nr>|<JPEG Base64>" an das Display. Wortlose Anfrage "0" beendet die Ansicht.
+  const cams = () => api.kv.get('cams') || [];
+  const saveCams = (l) => api.kv.set('cams', l);
+  const viewers = new Map();   // Display-ID -> { tid, cam, until }
+  const streams = new Map();   // Kamera-ID -> { p, buf, nr, timer, stderr }
+  const maskUrl = (u) => String(u || '').replace(/\/\/[^@/]*@/, '//***@');
+  const camClean = (c, s) => { let t = String(s || ''); const m = /\/\/([^@/]*)@/.exec(c.url || ''); if (m) for (const part of [m[1], ...m[1].split(':')]) if (part.length >= 4) t = t.split(part).join('***'); return t; };
+  const ffbin = () => cfg().ffmpeg || 'ffmpeg';
+  const camW = () => Math.min(480, Math.max(160, Number(cfg().camWidth) || 480));
+  function ffInput(c) {
+    const a = ['-hide_banner', '-loglevel', 'error'];
+    if (/^rtsps?:/i.test(c.url)) a.push('-rtsp_transport', 'tcp');
+    return [...a, '-i', c.url];
+  }
+  function sendFrame(c, jpg) {
+    if (jpg.length > CAM_MAXB) { if (!c.bigWarn || Date.now() - c.bigWarn > 600000) { c.bigWarn = Date.now(); api.log('warn', `Kamera ${c.name}: Bild zu groß (${jpg.length} Byte), Bildbreite im Plugin verkleinern`); } return; }
+    const b64 = jpg.toString('base64');
+    for (const [did, v] of viewers) {
+      if (v.cam !== c.id || Date.now() > v.until) continue;
+      const d = load().find((x) => x.id === did); if (!d) continue;
+      v.nr = (v.nr || 0) + 1; pub(d, 'img', `${v.tid}|${v.nr}|${b64}`);
+    }
+  }
+  function startStream(c) {
+    if (streams.has(c.id)) return;
+    const s = { buf: Buffer.alloc(0), stderr: '', p: null, timer: null };
+    streams.set(c.id, s);
+    if (/^https?:/i.test(c.url)) {   // Standbild-Adresse: alle 1,5 s ein Bild holen
+      const once = () => {
+        const p = spawn(ffbin(), [...ffInput(c), '-frames:v', '1', '-vf', `scale=${camW()}:-2`, '-q:v', '9', '-f', 'image2', 'pipe:1'], { stdio: ['ignore', 'pipe', 'pipe'] });
+        const out = []; const t = setTimeout(() => p.kill('SIGKILL'), 8000);
+        p.stdout.on('data', (x) => out.push(x)); p.stderr.on('data', (x) => { s.stderr = (s.stderr + x).slice(-300); });
+        p.on('error', (e) => { clearTimeout(t); c.err = e.code === 'ENOENT' ? 'ffmpeg nicht gefunden (sudo apt install ffmpeg)' : e.message; });
+        p.on('close', () => { clearTimeout(t); const b = Buffer.concat(out); if (b.length > 500) { c.err = ''; sendFrame(c, b); } else c.err = camClean(c, s.stderr.trim().split('\n').pop()) || 'Kein Bild'; });
+      };
+      once(); s.timer = setInterval(once, 1500); return;
+    }
+    const p = spawn(ffbin(), [...ffInput(c), '-vf', `fps=2,scale=${camW()}:-2`, '-q:v', '9', '-f', 'image2pipe', '-c:v', 'mjpeg', 'pipe:1'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    s.p = p;
+    p.stdout.on('data', (d) => {
+      s.buf = Buffer.concat([s.buf, d]);
+      for (;;) {
+        const a = s.buf.indexOf(Buffer.from([0xff, 0xd8])), e = a >= 0 ? s.buf.indexOf(Buffer.from([0xff, 0xd9]), a + 2) : -1;
+        if (a < 0 || e < 0) break;
+        const jpg = s.buf.subarray(a, e + 2); s.buf = s.buf.subarray(e + 2); c.err = ''; sendFrame(c, jpg);
+      }
+      if (s.buf.length > 2e6) s.buf = Buffer.alloc(0);
+    });
+    p.stderr.on('data', (x) => { s.stderr = (s.stderr + x).slice(-300); });
+    p.on('error', (e) => { c.err = e.code === 'ENOENT' ? 'ffmpeg nicht gefunden (sudo apt install ffmpeg)' : e.message; streams.delete(c.id); });
+    p.on('close', () => { if (streams.get(c.id) === s) { c.err = camClean(c, s.stderr.trim().split('\n').pop()) || 'Stream beendet'; streams.delete(c.id); } });
+  }
+  function stopStream(id) { const s = streams.get(id); if (!s) return; streams.delete(id); clearInterval(s.timer); if (s.p) { try { s.p.kill('SIGKILL'); } catch { /* egal */ } } }
+  function camRequest(d, tid) {
+    if (!tid) { viewers.delete(d.id); return; }
+    const t = tilesOf(d).find((x) => x.tid === tid && x.kind === 'camera'); if (!t) return;
+    const c = cams().find((x) => x.id === t.cam);
+    if (!c || !c.url) { api.log('warn', `Display ${d.id}: Kamera „${t.cam || '?'}“ ist nicht eingerichtet`); return; }
+    const v = viewers.get(d.id) || {}; if (v.tid !== tid) v.nr = 0;
+    viewers.set(d.id, { ...v, tid, cam: c.id, until: Date.now() + 7000 });
+    startStream(c);
+  }
+  api.timer(() => {   // Streams beenden, wenn niemand mehr zusieht
+    for (const [did, v] of viewers) if (Date.now() > v.until) viewers.delete(did);
+    for (const id of [...streams.keys()]) if (![...viewers.values()].some((v) => v.cam === id)) stopStream(id);
+  }, 3000);
 
   // ---------- Oberfläche ----------
   const view = (d) => { const r = R(d.id); return { ...d, hash: hashOf(d), online: r.online, seen: r.seen, msgs: r.msgs, bytes: r.bytes, saved: r.saved, taps: r.taps, bright: brightnessNow(d) }; };
   const devList = () => api.devices.all().filter((x) => x.plugin !== api.id).map((x) => ({ id: x.id, name: x.name, room: x.room, type: x.type, unit: (x.state_raw && x.state_raw.unit) || '' })).sort((a, b) => (a.room || '').localeCompare(b.room || '', 'de') || a.name.localeCompare(b.name, 'de', { numeric: true }));
-  const model = () => ({ prefix: pre(), displays: load().map(view), devices: devList(), icons: ICONS });
+  const model = () => ({ prefix: pre(), displays: load().map(view), devices: devList(), icons: ICONS, cams: cams().map((c) => ({ id: c.id, name: c.name, url: maskUrl(c.url), err: c.err || '', live: streams.has(c.id) })) });
   api.route('GET', 'model', () => model());
   api.route('POST', 'display', ({ body }) => {
     const d = normalize(body || {}); const l = load(); const i = l.findIndex((x) => x.id === (body.origId || d.id));
@@ -136,6 +209,19 @@ module.exports = (api) => {
     if (r.online) sendAll(d, true);
     push(); return model();
   });
+  api.route('POST', 'cam', ({ body }) => {
+    const id = slug(body.id) || slug(body.name) || ('cam' + Date.now().toString(36)); const l = cams();
+    const old = l.find((x) => x.id === (body.origId || id));
+    let url = String(body.url || '').trim();
+    if (url.includes('//***@') && old) url = old.url;   // maskierte Adresse: gespeicherte Zugangsdaten behalten
+    if (!/^(rtsps?|https?):\/\//i.test(url)) throw new Error('Adresse muss mit rtsp://, rtsps://, http:// oder https:// beginnen');
+    const c = { id, name: clean(body.name, 30) || id, url: url.slice(0, 400) };
+    const i = l.findIndex((x) => x.id === (body.origId || id));
+    if (i < 0 && l.some((x) => x.id === id)) throw new Error('Kamera-ID gibt es schon');
+    if (i >= 0) l[i] = c; else l.push(c);
+    saveCams(l); stopStream(id); return model();
+  });
+  api.route('POST', 'cam-delete', ({ body }) => { saveCams(cams().filter((x) => x.id !== body.id)); stopStream(body.id); return model(); });
   api.route('POST', 'display-delete', ({ body }) => { save(load().filter((x) => x.id !== body.id)); rt.delete(body.id); return model(); });
   api.route('POST', 'resend', ({ body }) => { const d = load().find((x) => x.id === body.id); if (!d) throw new Error('Unbekannt'); sendAll(d, true); return { ok: true }; });
   try {
