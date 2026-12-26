@@ -80,7 +80,7 @@ const history = createHistory({ store, devices, sse });
 devices.history = history;
 const importer = require('./lib/importer')({ store, devices, log });
 const updater = require('./lib/updater')({ store, log, notify: (t, m) => notify(t, m) });
-const plugins = require('./lib/plugins')({ store, devices, engine, sse, log, notify, coreVersion: () => updater.version(), getMcp: () => mcp });
+const plugins = require('./lib/plugins')({ store, devices, engine, sse, log, notify, coreVersion: () => updater.version(), getMcp: () => mcp, getEnergy: () => energy });
 devices.plugins = plugins;
 const watchdog = require('./lib/watchdog')({ store, plugins, devices, log, notify: (t, m) => notify(t, m), underSystemd: () => updater.underSystemd(),
   restartCore: () => { setTimeout(() => shutdown(), 1000); }, dataPath: __dirname });

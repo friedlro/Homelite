@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.36.7
+
+- **Plugin „Powercalc“ 1.0.0 (neu) und Energie-Dashboard:** Berechnet den Verbrauch von Geräten ohne eigene Messung (Lampen, Steckdosen, Fernseher …) nach dem Vorbild von Powercalc für Home Assistant. Plugins können Leistungs-Sensoren jetzt über `api.energy.setConsumers(ids)` als Einzelverbraucher an das Energie-Dashboard melden; sie erscheinen dort mit „≈“ (berechnet). Neu im Dashboard: „Nicht erfasst (jetzt)“ = Hausverbrauch minus Summe der Einzelverbraucher.
+
 ## 1.36.6
 
 - **Plugin „Family Locator“ 1.0.0 (neu):** Familienortung mit der App OwnTracks. Empfang per Webhook oder MQTT, Entschlüsselung (libsodium), Karte mit Akku, Tempo und Status, Fahrten mit Strecke, Sensoren pro Person, Funkloch-Erkennung, Weiterleitung an die Anwesenheit (Zonen), Live-Modus (MQTT), optionale Unfall-Abfrage, KI-Werkzeuge `familie_status` und `familie_fahrten`. Mit simulierten OwnTracks-Nachrichten geprüft (Entschlüsselung, Fahrt, Unfall-Abfrage, Funkloch), nicht mit echten Handys und nicht in der Oberfläche.

@@ -1,0 +1,19 @@
+{
+  "id": "powercalc",
+  "name": "Powercalc",
+  "version": "1.0.0",
+  "description": "Verbrauch von Geräten ohne eigene Messung berechnen (nach dem Vorbild von Powercalc für Home Assistant): Lampen, Steckdosen, Fernseher, Ventilatoren … Strategien Fest, Linear (z. B. nach Helligkeit, mit Kalibrierpunkten), Mehrfachschalter und Kombination, Standby-Leistung, Faktor, Gruppen. Legt Sensoren für Leistung (W) und Energie (kWh, heute, gesamt) an und meldet die Geräte als Einzelverbraucher an das Energie-Dashboard. Profile aus der Powercalc-Bibliothek (über 800 Geräte) lassen sich suchen und übernehmen.",
+  "author": "HomeLite",
+  "icon": "🧮",
+  "api": 1,
+  "minCore": "1.36.7",
+  "main": "index.js",
+  "client": "client.js",
+  "page": { "label": "Powercalc", "icon": "🧮" },
+  "config": [
+    { "key": "dashboard", "label": "Im Energie-Dashboard als Einzelverbraucher anzeigen", "type": "bool", "default": true, "help": "Berechnete Geräte erscheinen unter „Einzelverbraucher“ (mit ≈). Pro Gerät abschaltbar." },
+    { "key": "price", "label": "Strompreis (€/kWh) für Kosten", "type": "number", "default": "", "help": "Nur für die Kostenanzeige auf der Plugin-Seite. Leer = keine Kosten." },
+    { "key": "interval", "label": "Aktualisierung (Sekunden)", "type": "number", "default": 10, "help": "Wie oft Energie nachgeführt wird (5–60). Änderungen am Quellgerät wirken sofort." }
+  ],
+  "changelog": { "1.0.0": "Erste Version: Strategien Fest, Linear (Kalibrierpunkte), Mehrfachschalter, Kombination; Standby, Faktor; Gruppen; Sensoren W/kWh/heute; Energie-Dashboard; Bibliothek-Import; KI-Werkzeug powercalc_status." }
+}

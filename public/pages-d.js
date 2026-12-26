@@ -473,7 +473,11 @@ PAGES.energy = {
     if (e.consumers.length) {
       const mx = Math.max(0.01, ...e.consumers.map((c) => c.kwh));
       el.append(h('h2', {}, 'Einzelverbraucher (heute)'), h('div', { class: 'card' }, e.consumers.slice().sort((a, b) => b.kwh - a.kwh).map((c) => h('div', { class: 'cons' },
-        h('span', { class: 'cn' }, c.name), h('span', { class: 'bar' }, h('i', { style: `width:${Math.round((c.kwh / mx) * 100)}%` })), h('span', { class: 'cv' }, `${fmtK(c.kwh)} · ${fmtW(c.w)}`)))));
+        h('span', { class: 'cn' }, c.name, c.calc ? h('span', { class: 'hint', title: 'Leistung wird vom Plugin Powercalc berechnet, nicht gemessen' }, ' ≈') : null), h('span', { class: 'bar' }, h('i', { style: `width:${Math.round((c.kwh / mx) * 100)}%` })), h('span', { class: 'cv' }, `${fmtK(c.kwh)} · ${fmtW(c.w)}`)))),
+        (() => { // Rest: Hausverbrauch minus die Summe der Einzelverbraucher (jetzt)
+          const hw = e.now && e.now.house; const known = e.consumers.reduce((a, c) => a + (c.w > 0 ? c.w : 0), 0);
+          return hw > 0 && known > 0 ? h('div', { class: 'hint', style: 'margin:4px 2px' }, `Nicht erfasst (jetzt): ${fmtW(Math.max(0, hw - known))} von ${fmtW(hw)} Hausverbrauch${e.consumers.some((c) => c.calc) ? ' · ≈ = berechnet' : ''}`) : null;
+        })());
     }
   },
 };
