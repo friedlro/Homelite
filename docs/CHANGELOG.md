@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.36.8
+
+- **Sicherheit:**
+  - Hinter einem Reverse-Proxy (nginx, Caddy, Cloudflare Tunnel …) zählt jetzt die rechte Adresse aus `X-Forwarded-For`, also die, die der Proxy selbst angehängt hat. Zuvor konnte ein Angreifer mit einem selbst gesetzten Header die Anmeldesperre und die Sperre „von außen“ umgehen.
+  - Änderungen von fremden Seiten (Browser-Header `Sec-Fetch-Site: cross-site/same-site`) werden abgelehnt, zusätzlich zu `SameSite=Strict`.
+  - Content-Security-Policy ergänzt: `base-uri`, `form-action`, `object-src`.
+  - MQTT-Broker: nach 10 falschen Anmeldungen je Adresse 10 Minuten Sperre (der eigene Rechner nie), gleiche Rechenzeit für bekannte und unbekannte Benutzer, höchstens 300 Verbindungen.
+  - KI-Zugriff (MCP): Fehlversuche werden je echter Client-Adresse gezählt (hinter einem Proxy sperrten Fremde sonst den KI-Zugriff für alle).
+
 ## 1.36.7
 
 - **Plugin „Powercalc“ 1.0.0 (neu) und Energie-Dashboard:** Berechnet den Verbrauch von Geräten ohne eigene Messung (Lampen, Steckdosen, Fernseher …) nach dem Vorbild von Powercalc für Home Assistant. Plugins können Leistungs-Sensoren jetzt über `api.energy.setConsumers(ids)` als Einzelverbraucher an das Energie-Dashboard melden; sie erscheinen dort mit „≈“ (berechnet). Neu im Dashboard: „Nicht erfasst (jetzt)“ = Hausverbrauch minus Summe der Einzelverbraucher.

@@ -139,7 +139,7 @@ module.exports = (api) => {
   const ffbin = () => cfg().ffmpeg || 'ffmpeg';
   const camW = () => Math.min(480, Math.max(160, Number(cfg().camWidth) || 480));
   function ffInput(c) {
-    const a = ['-hide_banner', '-loglevel', 'error'];
+    const a = ['-hide_banner', '-loglevel', 'error', '-protocol_whitelist', 'rtsp,rtp,udp,tcp,tls,http,https,crypto'];   // keine lokalen Dateien lesen
     if (/^rtsps?:/i.test(c.url)) a.push('-rtsp_transport', 'tcp');
     return [...a, '-i', c.url];
   }
