@@ -107,7 +107,7 @@ let brokerTimer = null;
 const brokerPush = () => { if (brokerTimer) return; brokerTimer = setTimeout(() => { brokerTimer = null; sse({ t: 'broker', broker: broker.snapshot() }); }, 1500); };
 broker.on('status', brokerPush);
 setInterval(() => { if (broker.server) brokerPush(); }, 5000);
-const mcp = require('./lib/mcp')({ store, devices, engine, presence, energy, heating, logs, version: () => updater.version(), log, pluginEndpoint: (id) => plugins.mcpToken(id),
+const mcp = require('./lib/mcp')({ store, devices, engine, presence, energy, heating, logs, version: () => updater.version(), log, clientIp: (r) => clientIp(r), pluginEndpoint: (id) => plugins.mcpToken(id),
   saveAutomation: (body, id) => { const old = id ? cfg().automations.find((x) => x.id === id) : null; const a = cleanAutomation(body, old || {}); if (old) cfg().automations[cfg().automations.indexOf(old)] = a; else cfg().automations.push(a); store.save(); return a; } });
 const victron = require('./lib/victron')({ store, devices, log, onStatus: () => sse({ t: 'victron', victron: victron.status() }) });
 const backup = require('./lib/backup')({ store, log, notify, version: updater.version });
@@ -322,7 +322,8 @@ const fails = new Map();
 // Client-Adresse: X-Forwarded-For zählt nur, wenn die Anfrage von einem lokalen Reverse-Proxy kommt
 function clientIp(req) {
   const ra = req.socket.remoteAddress || '';
-  if (/^(::1|127\.|::ffff:127\.)/.test(ra)) { const x = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim(); if (x && x.length < 50) return x; }
+  // Die rechte Adresse hat der lokale Proxy angehängt; die linken kann der Client selbst mitschicken (sonst ließen sich Sperre und „von außen“-Schutz umgehen)
+  if (/^(::1|127\.|::ffff:127\.)/.test(ra)) { const x = String(req.headers['x-forwarded-for'] || '').split(',').pop().trim(); if (x && x.length < 50) return x; }
   return ra;
 }
 const guard = require('./lib/guard')({ cfg: () => store.cfg, clientIp });
@@ -1129,7 +1130,7 @@ route('POST', '/api/presence/(\\w[\\w-]*)', ({ params, body }) => {
 // ---------- Server ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 const SEC = {
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'",
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY',
   'Permissions-Policy': 'camera=(), microphone=(), payment=(), usb=(), geolocation=(self)', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin',
 };
@@ -1201,6 +1202,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/logout') return send(res, 200, { ok: true }, { 'Set-Cookie': 'hl=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0' });
     if (!isAuthed(req)) return send(res, 401, { error: 'Nicht angemeldet' });
+    // Browser melden, woher eine Anfrage kommt: Änderungen von fremden Seiten (auch Geschwister-Domains) werden nicht ausgeführt
+    if (req.method !== 'GET' && /^(cross-site|same-site)$/i.test(String(req.headers['sec-fetch-site'] || ''))) throw new HttpError(403, 'Anfrage von fremder Seite abgelehnt');
 
     if (p === '/api/backup/download' && req.method === 'GET') {
       const f = backup.filePath(url.searchParams.get('file') || '');
