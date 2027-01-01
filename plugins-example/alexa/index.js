@@ -103,9 +103,17 @@ module.exports = (api) => {
     return res.length ? res : [{ success: {} }];
   }
 
+  // Die Hue-Emulation kennt keine Anmeldung (so koppeln Echo-Geräte) – deshalb nur Anfragen aus dem Heimnetz annehmen,
+  // auch wenn Port 80 versehentlich ins Internet weitergeleitet ist.
+  const lanOnly = (ra) => /^(::ffff:)?(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)|^(::1$|f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:)/i.test(String(ra || ''));
+
   async function handle(req, res) {
+    if (!lanOnly(req.socket.remoteAddress)) { res.writeHead(403); return res.end(); }
+    // Anfragen über einen lokalen Weiterleiter (Reverse-Proxy, Tunnel) stammen in Wahrheit von außen
+    if (req.headers['x-forwarded-for']) { res.writeHead(403); return res.end(); }
     const chunks = [];
-    for await (const c of req) { chunks.push(c); if (chunks.length > 64) break; }
+    let size = 0;
+    for await (const c of req) { chunks.push(c); size += c.length; if (chunks.length > 64 || size > 65536) break; }
     let body = {};
     try { body = JSON.parse(Buffer.concat(chunks).toString() || '{}'); } catch { /* leer */ }
     const url = new URL(req.url, 'http://x');

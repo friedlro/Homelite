@@ -1,7 +1,7 @@
 {
   "id": "flows",
   "name": "Flows",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Visueller Flow-Editor für komplexe Automationen: Knoten per Maus verbinden, Ausdrücke {{ }}, Verzweigungen, Schleifen, Warten auf Geräte, Fehlerbehandlung mit Wiederholung, Unterflows, Webhooks, MQTT, HTTP und Ausführungsverlauf. Erweiterbar durch eigene Knoten.",
   "author": "HomeLite",
   "icon": "🕸",
@@ -27,6 +27,6 @@
   ],
   "style": "client.css",
   "changelog": {
-    "1.0.0": "Erste Version: visueller Flow-Editor."
+    "1.0.2": "Sicherheit (wichtig): Ausdrücke und Code konnten die abgeschottete Umgebung verlassen. Das Wort „import“ ist darin jetzt gesperrt, Nachläufer unterliegen dem Zeitlimit.", "1.0.0": "Erste Version: visueller Flow-Editor."
   }
 }

@@ -124,7 +124,7 @@ module.exports = (api) => {
 
   // ---------- Bilder (ffmpeg) ----------
   const rtsp = (c) => { if (/^rtsps?:\/\//i.test(c.url || '')) return c.url; return `rtsp://${encodeURIComponent(c.user)}:${encodeURIComponent(c.pass)}@${c.host}:554/${c.stream === 'sd' ? 'stream2' : 'stream1'}`; };
-  const ffArgs = (c, extra) => ['-hide_banner', '-loglevel', 'error', '-rtsp_transport', 'tcp', '-i', rtsp(c), ...extra];
+  const ffArgs = (c, extra) => ['-hide_banner', '-loglevel', 'error', '-protocol_whitelist', 'rtsp,rtp,udp,tcp,tls,crypto', '-rtsp_transport', 'tcp', '-i', rtsp(c), ...extra];
   function ffmpegMissing(e) { return e && e.code === 'ENOENT' ? new Error('ffmpeg nicht gefunden – auf dem Server installieren: sudo apt install ffmpeg') : e; }
   function snapshot(c) {
     const r = R(c.id); r.snapT = Date.now();

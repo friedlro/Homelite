@@ -1153,7 +1153,9 @@ function send(res, status, obj, extra = {}) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://x');
+  let url;
+  // Ungültige Adressen (z. B. „//[“) sofort abweisen – sonst blieb die Verbindung unbeantwortet offen
+  try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400); res.end(); return undefined; }
   const p = url.pathname;
   try {
     // Zugriffe von außen (Internet/Funnel): nur Schlüssel-Pfade, Anfragenbegrenzung, Scanner-Sperre

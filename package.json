@@ -1,11 +1,19 @@
 {
   "name": "homelite",
-  "version": "1.36.8",
+  "version": "1.36.9",
   "description": "Leichte Hausautomatisierung: MQTT, Shelly, Heizung, Geofence, Plugins",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=22" },
-  "dependencies": { "mqtt": "^5.10.0" },
-  "optionalDependencies": { "@matter/main": "*" },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "mqtt": "^5.18.1"
+  },
+  "optionalDependencies": {
+    "@matter/main": "*"
+  },
   "license": "MIT"
 }

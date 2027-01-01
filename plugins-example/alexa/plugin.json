@@ -1,7 +1,7 @@
 {
   "id": "alexa",
   "name": "Alexa (Hue-Emulation)",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "HomeLite gibt sich im Heimnetz als Philips-Hue-Bridge aus. Echo-Geräte finden die freigegebenen Lichter, Schalter und Steckdosen direkt – ohne Cloud, ohne Skill, ohne Amazon-Entwicklerkonto.",
   "author": "HomeLite",
   "icon": "🗣",
@@ -15,6 +15,6 @@
     { "key": "ip", "label": "IP-Adresse von HomeLite (optional)", "type": "text", "placeholder": "192.168.50.10", "help": "Leer lassen: wird automatisch aus dem Heimnetz-Anschluss ermittelt." }
   ],
   "changelog": {
-    "1.0.0": "Erste Version: Hue-Bridge-Emulation (SSDP + API v1) für Lichter, Dimmer und Schalter, Sprachnamen frei wählbar."
+    "1.0.1": "Sicherheit: nimmt nur noch Anfragen direkt aus dem Heimnetz an, große Anfragen werden abgeschnitten.", "1.0.0": "Erste Version: Hue-Bridge-Emulation (SSDP + API v1) für Lichter, Dimmer und Schalter, Sprachnamen frei wählbar."
   }
 }

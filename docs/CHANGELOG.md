@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.36.9
+
+- **Sicherheit (wichtig): Plugin „Flows“ 1.0.2.** Ausdrücke `{{ }}` und Code-Knoten konnten die abgeschottete Umgebung verlassen und damit auf den Server zugreifen. Betroffen waren auch importierte Flows und von der KI angelegte Flows mit Ausdrücken. Bitte das Plugin gesondert aktualisieren (Einstellungen → Erweiterungen → Plugins).
+- Bibliotheken aktualisiert: `ws` (bekannte Überlastungs-Lücken) und `mqtt` 5.18, `@matter/main` 0.18.2.
+- MQTT-Broker: Obergrenzen für gespeicherte Topics, Abos je Verbindung und nicht abgeholte Daten.
+- Ungültige Web-Adressen werden sofort abgewiesen; Fehlversuchsliste des KI-Zugriffs wird aufgeräumt.
+- Plugins „Alexa“ 1.0.1 (nur Heimnetz) und „Tapo Kameras“ 1.0.2 (ffmpeg nur mit Netzwerk-Protokollen).
+
 ## 1.36.8
 
 - **Sicherheit:**

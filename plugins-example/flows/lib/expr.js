@@ -25,7 +25,11 @@ const $minutes = (t) => { const d = t instanceof Date ? t : new Date(t === undef
 `;
 
 const cache = new Map();
+// „import(…)“ liefert ein Fehlerobjekt des Hosts zurück – darüber käme Flow-Code aus der VM heraus. Deshalb ist das Wort gesperrt.
+// (Als Schlüsselwort lässt es sich nicht mit \\u-Schreibweise tarnen; eval/Function sind in der VM ohnehin aus.)
+const FORBIDDEN = /\bimport\b/;
 function compile(kind, code) {
+  if (FORBIDDEN.test(code)) throw new Error('„import“ ist in Ausdrücken und Code nicht erlaubt');
   const key = kind + '\0' + code;
   let s = cache.get(key);
   if (s) return s;
@@ -50,8 +54,10 @@ function run(kind, code, scope, timeout) {
     sun: /\$sun/.test(code) ? (scope.sun ? scope.sun() : null) : null, now: scope.now || Date.now(),
   };
   const box = Object.create(null); box.__in = JSON.stringify(input);
-  const ctx = vm.createContext(box, { codeGeneration: { strings: false, wasm: false } });
+  // microtaskMode: auch Promise-Nachläufer laufen innerhalb des Zeitlimits und können HomeLite nicht blockieren
+  const ctx = vm.createContext(box, { codeGeneration: { strings: false, wasm: false }, microtaskMode: 'afterEvaluate' });
   const res = compile(kind, code).runInContext(ctx, { timeout: timeout || (kind === 'expr' ? 300 : 1500) });
+  if (typeof res !== 'string') throw new Error('Ungültiges Ergebnis');
   const o = JSON.parse(res);
   return { value: o.u ? undefined : o.r, flow: o.flow, global: o.global, out: o.out || [], logs: o.logs || [], msg: o.msg };
 }
