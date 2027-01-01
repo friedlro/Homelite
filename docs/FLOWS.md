@@ -25,7 +25,7 @@ Pro Knoten: Zweig abbrechen · weitermachen (`msg.error`) · eigener Fehler-Ausg
 Flowweit: Knoten „Fehler abfangen“, optional Benachrichtigung.
 
 ## Sicherheit
-- Code und Ausdrücke laufen in einer abgeschotteten VM ohne Zugriff auf Dateien/Prozess; Endlosschleifen werden nach kurzer Zeit abgebrochen.
+- Code und Ausdrücke laufen in einer abgeschotteten VM; Endlosschleifen werden nach kurzer Zeit abgebrochen. `import` ist gesperrt (ab 1.0.2). Die VM ist keine verlässliche Sicherheitsgrenze: nur Flows aus vertrauenswürdiger Quelle importieren.
 - Webhook-Adressen enthalten einen geheimen Token; zusätzlich pro Auslöser ein Passwort möglich.
 - Die KI (Werkzeuge `flows_*`) legt Flows immer **ausgeschaltet** an und kann Knoten „Code“ und „HomeLite-Werkzeug“ nicht verwenden. Abschaltbar in den Plugin-Einstellungen.
 - Wer Flows bearbeiten darf, hat praktisch Admin-Rechte in HomeLite (Geräte schalten, HTTP-Anfragen im Heimnetz).

@@ -16,6 +16,18 @@
 - **Einstellung:** Einstellungen → Allgemein → „Schutz vor Zugriffen von außen“ (ausschalten, weitere Pfade freigeben). Notfall: Umgebungsvariable `HOMELITE_ALLOW_EXTERNAL=1` hebt die Sperre auf.
 - **Grenze:** Läuft der Reverse-Proxy auf einem *anderen* Rechner im LAN, sieht HomeLite nur dessen private Adresse und kann „außen“ nicht erkennen – dann den Proxy selbst auf die erlaubten Pfade beschränken (oder das Plugin Tailscale mit Serve statt Funnel nutzen).
 
+## Weitere Schutzmaßnahmen (1.36.8 und 1.36.9)
+- **Reverse-Proxy:** Aus `X-Forwarded-For` zählt nur die rechte Adresse, also die vom Proxy selbst angehängte. Ein selbst gesetzter Header umgeht weder die Anmeldesperre noch den Außen-Schutz.
+- **Fremde Webseiten:** Ändernde Anfragen mit `Sec-Fetch-Site: cross-site` oder `same-site` werden abgelehnt; die Content-Security-Policy setzt zusätzlich `base-uri`, `form-action` und `object-src`.
+- **MQTT-Broker:** nach 10 falschen Anmeldungen je Adresse 10 Minuten Sperre (der eigene Rechner nie), höchstens 300 Verbindungen, 20 000 gespeicherte Topics, 1000 Abos je Verbindung und 16 MB nicht abgeholte Daten je Verbindung.
+- **KI-Zugriff (MCP):** Fehlversuche werden je echter Client-Adresse gezählt.
+- **Ungültige Web-Adressen** werden sofort mit Fehler 400 abgewiesen.
+- **Flows (ab Plugin 1.0.2):** `import` ist in Ausdrücken und Code gesperrt, Nachläufer unterliegen dem Zeitlimit.
+- **Alexa (ab Plugin 1.0.1):** nimmt nur Anfragen direkt aus dem Heimnetz an, keine über Proxy oder Tunnel weitergeleiteten.
+- **Kameras (Tapo ab 1.0.2, ESP32-Display ab 1.5.1):** ffmpeg darf nur Netzwerk-Protokolle verwenden und keine lokalen Dateien lesen.
+
+Plugins werden gesondert aktualisiert: Einstellungen → Erweiterungen → Plugins.
+
 ## Was du tun solltest
 1. **Port 3100 nie direkt ins Internet freigeben** (die Außen-Sperre ist ein zweiter Schutz, kein Ersatz). Zugriff von außen über VPN (Tailscale, WireGuard) oder einen Reverse-Proxy mit HTTPS.
 2. **HTTPS im Heimnetz**, wenn andere im WLAN sind: Reverse-Proxy (Caddy, nginx) vor HomeLite; ohne HTTPS geht das Passwort im Klartext übers Netz.
@@ -56,3 +68,7 @@ Einschränkungen: Der Neustart des Rechners aus der Oberfläche braucht dann ein
 ## Bekannte Grenzen
 - Kein eingebautes HTTPS, keine Mehrbenutzer-Rechte, keine Zwei-Faktor-Anmeldung.
 - Updates und Plugins von GitLite (per Git über das Tailnet) bzw. GitHub (HTTPS) werden geladen, aber nicht signiert geprüft.
+- Plugins laufen mit allen Rechten von HomeLite und sind nicht signiert.
+- Zugangsdaten liegen unverschlüsselt in der Datenbank `data/homelite.db` (nur für den Dienstbenutzer lesbar).
+- Das beim ersten Start erzeugte Passwort ist kurz (10 Zeichen, 40 Bit). **Bitte gleich nach der ersten Anmeldung ändern.**
+- Die abgeschottete Umgebung von Flows (Node.js `vm`) ist keine verlässliche Sicherheitsgrenze. Importiere nur Flows, denen du vertraust, und gib Bearbeitungsrechte nur Personen, die auch Admin sein dürften.

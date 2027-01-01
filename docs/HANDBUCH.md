@@ -267,7 +267,7 @@ Von unterwegs muss `/hook` aus dem Internet erreichbar sein (Tailscale Funnel, C
 
 ## Sicherheit
 
-Login per Passwort (scrypt), signiertes HttpOnly-Cookie, Login-Sperre nach Fehlversuchen, JSON-only-API gegen CSRF, strenge CSP. Zugangsdaten liegen unverschlüsselt in `data/config.json` (Rechte 600) – Server entsprechend absichern.
+Login per Passwort (scrypt), signiertes HttpOnly-Cookie, Login-Sperre nach Fehlversuchen, JSON-only-API gegen CSRF, strenge CSP. Zugangsdaten liegen unverschlüsselt in der Datenbank `data/homelite.db` (Rechte 600) – Server entsprechend absichern. Alle Einzelheiten: [SICHERHEIT.md](SICHERHEIT.md).
 
 ## Struktur
 

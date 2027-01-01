@@ -3,43 +3,43 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
+  <a href="LICENSE"><img alt="Lizenz: MIT" src="https://img.shields.io/badge/Lizenz-MIT-green"></a>
   <img alt="Node.js 22+" src="https://img.shields.io/badge/node-%E2%89%A5%2022-339933?logo=nodedotjs&logoColor=white">
-  <a href="https://paypal.me/RolandFriedl"><img alt="Donate via PayPal" src="https://img.shields.io/badge/donate-PayPal-0070ba?logo=paypal&logoColor=white"></a>
+  <a href="https://paypal.me/RolandFriedl"><img alt="Spenden über PayPal" src="https://img.shields.io/badge/spenden-PayPal-0070ba?logo=paypal&logoColor=white"></a>
 </p>
 
 # HomeLite
 
-**Lightweight, self-hosted home automation in Node.js.** Runs on a home server or a Raspberry Pi (Pi 2 and newer). No cloud account required, no build step, all data in a single SQLite file.
+**Schlanke, selbst betriebene Hausautomatisierung mit Node.js.** Läuft auf einem Heimserver oder einem Raspberry Pi (ab Pi 2). Kein Cloud-Konto nötig, kein Build-Schritt, alle Daten in einer einzigen SQLite-Datei.
 
-| Dashboard | Energy | Flow editor |
+| Dashboard | Energie | Flow-Editor |
 |---|---|---|
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Energy](docs/screenshots/energy.png) | ![Flow editor](docs/screenshots/flows.png) |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Energie](docs/screenshots/energy.png) | ![Flow-Editor](docs/screenshots/flows.png) |
 
-<sub>Screenshots show invented demo data.</sub>
+<sub>Die Screenshots zeigen erfundene Beispieldaten.</sub>
 
-## Why HomeLite
+## Warum HomeLite
 
-- **Small footprint** – one Node.js process, one SQLite file, starts in seconds, runs on a Raspberry Pi 2
-- **Local first** – works entirely inside your home network; cloud services are optional and only used by plugins you enable
-- **Nothing to compile** – `npm install`, `node server.js`, done
-- **Extensible** – plugins add devices, pages and automation actions without a system update
-- **AI-ready** – built-in MCP server so an AI assistant can read and control devices and draft automations
+- **Genügsam** – ein Node.js-Prozess, eine SQLite-Datei, startet in Sekunden, läuft auf einem Raspberry Pi 2
+- **Lokal zuerst** – funktioniert vollständig im Heimnetz; Cloud-Dienste sind optional und werden nur von Plugins genutzt, die du aktivierst
+- **Nichts zu kompilieren** – `npm install`, `node server.js`, fertig
+- **Erweiterbar** – Plugins ergänzen Geräte, Seiten und Automations-Aktionen ohne System-Update
+- **KI-fähig** – eingebauter MCP-Server, damit ein KI-Assistent Geräte lesen und steuern und Automationen entwerfen kann
 
-## Features
+## Funktionen
 
-- **Devices:** MQTT (built-in broker included), Shelly (Gen1 CoIoT, Gen2+), HTTP sensors, Matter, media player status, weather stations, dew point calculation, virtual devices
-- **Automations:** triggers, conditions (AND/OR, "triggered by"), modes, sunrise/sunset, webhooks
-- **Flows (plugin):** visual node-based editor for complex sequences – see [docs/FLOWS.md](docs/FLOWS.md)
-- **Energy:** PV, battery and grid, daily and monthly totals, quarter-hour grid peaks with a 5-day review
-- **Heating, phone geofencing, "Where is?" map**
-- **AI access (MCP):** an MCP-capable assistant can read and control devices and draft automations. Automations and flows created this way always start **disabled**.
-- **Plugins:** extensions without a system update – [docs/PLUGINS.md](docs/PLUGINS.md)
-- **Comfort:** editable dashboard, history, backup and restore, one-click update
+- **Geräte:** MQTT (Broker eingebaut), Shelly (Gen1 CoIoT, Gen2+), HTTP-Sensoren, Matter, Status von Mediaplayern, Wetterstationen, Taupunktberechnung, virtuelle Geräte
+- **Automationen:** Auslöser, Bedingungen (UND/ODER, „ausgelöst durch“), Modi, Sonnenauf-/untergang, Webhooks
+- **Flows (Plugin):** visueller Knoten-Editor für komplexe Abläufe – siehe [docs/FLOWS.md](docs/FLOWS.md)
+- **Energie:** PV, Batterie und Netz, Tages- und Monatssummen, Viertelstunden-Netzspitzen mit 5-Tage-Rückblick
+- **Heizung, Handy-Geofencing, „Wo ist?“-Karte**
+- **KI-Zugriff (MCP):** Ein MCP-fähiger Assistent kann Geräte lesen und steuern und Automationen entwerfen. So angelegte Automationen und Flows sind immer zuerst **ausgeschaltet**.
+- **Plugins:** Erweiterungen ohne System-Update – [docs/PLUGINS.md](docs/PLUGINS.md)
+- **Komfort:** anpassbares Dashboard, Verlauf, Backup und Wiederherstellung, Update per Klick
 
-## Quick start
+## Schnellstart
 
-Requires Node.js 22 or newer.
+Benötigt Node.js 22 oder neuer.
 
 ```bash
 git clone https://github.com/friedlro/Homelite.git
@@ -48,104 +48,105 @@ npm install --omit=dev
 node server.js          # http://<server>:3100
 ```
 
-The initial login password is printed to the console (or log) on first start:
+Das erste Login-Passwort wird beim ersten Start in der Konsole (bzw. im Protokoll) ausgegeben:
 `journalctl -u homelite | grep -i passwort`
 
-Running as a service (systemd), Raspberry Pi images and updates: [docs/INSTALLATION.md](docs/INSTALLATION.md).
+Betrieb als Dienst (systemd), Raspberry-Pi-Images und Updates: [docs/INSTALLATION.md](docs/INSTALLATION.md).
 
 ## Plugins (`plugins-example/`)
 
-Plugins are optional. Nothing in this list is active until you install and enable it.
+Plugins sind optional. Nichts aus dieser Liste ist aktiv, bevor du es installierst und einschaltest.
 
-| Plugin | Purpose |
+| Plugin | Zweck |
 |---|---|
-| `flows` | Visual flow editor: webhooks, MQTT, sub-flows, execution history, custom nodes |
-| `zigbee` | Standalone Zigbee via the ZHA core (zigpy/bellows/zha-quirks), no Zigbee2MQTT: Sonoff Dongle Max (network/USB), auto-discovery, pairing, channel change, backup/restore |
-| `zigbee2mqtt` | Zigbee devices via a Zigbee2MQTT instance: auto-discovery, pairing, renaming, setup assistant |
-| `zwave` | Z-Wave via zwave-js-server: switches, dimmers, locks, thermostats, sensors, buttons |
-| `tuya` | Tuya / Smart Life devices, local (LAN) with cloud fallback |
-| `philips-hue` | Hue bridge |
-| `tapo-kamera` | Tapo cameras, local only (ONVIF/RTSP): motion and person detection as devices, snapshot, live view, pan/tilt presets |
-| `alarmzentrale` | Alarm logic: freely selectable sensors and sirens, home/away, delays, PIN, log |
-| `esp32-display` | ESP32 with an SPI touch display as a wall panel; firmware included: [firmware/esp32-display](firmware/esp32-display/README.md) |
-| `bmw` | BMW/MINI vehicle data via the manufacturer's official customer data interface (read-only) |
+| `flows` | Visueller Flow-Editor: Webhooks, MQTT, Unterflows, Ausführungsverlauf, eigene Knoten |
+| `zigbee` | Zigbee direkt über den ZHA-Kern (zigpy/bellows/zha-quirks), ohne Zigbee2MQTT: Sonoff Dongle Max (Netzwerk/USB), automatische Erkennung, Anlernen, Kanalwechsel, Backup/Wiederherstellung |
+| `zigbee2mqtt` | Zigbee-Geräte über eine Zigbee2MQTT-Instanz: automatische Erkennung, Anlernen, Umbenennen, Einrichtungsassistent |
+| `zwave` | Z-Wave über zwave-js-server: Schalter, Dimmer, Schlösser, Thermostate, Sensoren, Taster |
+| `tuya` | Tuya-/Smart-Life-Geräte, lokal (LAN) mit Cloud als Rückfall |
+| `philips-hue` | Hue-Bridge |
+| `alexa` | Hue-Emulation, damit Echo-Geräte freigegebene Lichter und Schalter im Heimnetz steuern |
+| `tapo-kamera` | Tapo-Kameras, nur lokal (ONVIF/RTSP): Bewegungs- und Personenerkennung als Geräte, Standbild, Live-Ansicht, Schwenk-/Neigepositionen |
+| `alarmzentrale` | Alarmlogik: frei wählbare Sensoren und Sirenen, Zuhause/Abwesend, Verzögerungen, PIN, Protokoll |
+| `esp32-display` | ESP32 mit SPI-Touchdisplay als Wandpanel; Firmware liegt bei: [firmware/esp32-display](firmware/esp32-display/README.md) |
+| `bmw` | Fahrzeugdaten von BMW/MINI über die offizielle Kundendaten-Schnittstelle des Herstellers (nur lesend) |
 | `wireguard` | WireGuard-VPN-Server: Benutzer, Rechte, Geräte/Zugangspunkte, Download der Client-Konfiguration, Adresse aus DuckDNS |
-| `leapmotor` | Leapmotor vehicle data and remote commands. **Unofficial, experimental** – see notice below |
-| `tomons-wallbox` | Tomons mobile wallbox: power, energy, cable state, charge current limit. **Unofficial, experimental** – see notice below |
-| `siocs-heizung` | District heating controller via its web portal: sensors, operating mode, schedules |
-| `claude` | Chat assistant inside HomeLite, using a locally installed Claude Code CLI and your own account |
-| `ssh` | SSH access for the AI integration |
-| `systemmonitor` | CPU, RAM, temperature and disk usage of the server, with warnings |
-| `tailscale` | Tailscale status, devices in the tailnet, warning when something is exposed to the internet |
-| `family-locator` | Family location with the free OwnTracks app: map, trips, battery/status sensors, encrypted messages, optional crash check |
-| `muellkalender` | Waste collection calendar |
-| `erreichbarkeit` | Reachability checks for devices and addresses |
-| `duckdns` | DuckDNS client |
+| `leapmotor` | Fahrzeugdaten und Fernbefehle für Leapmotor. **Inoffiziell, experimentell** – siehe Hinweis unten |
+| `tomons-wallbox` | Mobile Wallbox von Tomons: Leistung, Energie, Kabelzustand, Ladestrombegrenzung. **Inoffiziell, experimentell** – siehe Hinweis unten |
+| `shelly-topac` | Shelly-TopAC-Wallbox |
+| `powercalc` | Berechneter Verbrauch von Geräten ohne eigene Messung |
+| `siocs-heizung` | Fernwärmeregler über dessen Webportal: Sensoren, Betriebsart, Zeitprogramme |
+| `claude` | Chat-Assistent in HomeLite, nutzt eine lokal installierte Claude-Code-CLI und dein eigenes Konto |
+| `ssh` | SSH-Zugriff für die KI-Anbindung |
+| `systemmonitor` | CPU, Arbeitsspeicher, Temperatur und Plattenbelegung des Servers, mit Warnungen |
+| `tailscale` | Tailscale-Status, Geräte im Tailnet, Warnung, wenn etwas ins Internet freigegeben ist |
+| `family-locator` | Familienortung mit der kostenlosen App OwnTracks: Karte, Fahrten, Akku-/Status-Sensoren, verschlüsselte Nachrichten, optionale Unfall-Abfrage |
+| `muellkalender` | Müllabfuhrkalender |
+| `erreichbarkeit` | Erreichbarkeitsprüfung für Geräte und Adressen |
+| `duckdns` | DuckDNS-Client |
 
-Install: *Settings → Extensions → Plugins* (file or URL), or copy the folder to `data/plugins/<id>`. The "Available plugins" section lists everything in this repository for one-click installation and shows updates when a newer version exists.
+Installation: *Einstellungen → Erweiterungen → Plugins* (Datei oder URL) oder den Ordner nach `data/plugins/<id>` kopieren. Der Abschnitt „Verfügbare Plugins“ listet alles aus diesem Repository zur Installation per Klick und zeigt Updates an, wenn es eine neuere Version gibt.
 
-### Notice on unofficial integrations
+### Hinweis zu inoffiziellen Anbindungen
 
-Plugins marked **unofficial** talk to services for which the manufacturer provides no public, documented interface. They are provided for private interoperability with devices and accounts **you own**, and:
+Als **inoffiziell** gekennzeichnete Plugins sprechen mit Diensten, für die der Hersteller keine öffentliche, dokumentierte Schnittstelle anbietet. Sie dienen der privaten Interoperabilität mit Geräten und Konten, die **dir gehören**, und:
 
-- they are not endorsed, supported or approved by the respective manufacturer,
-- they may stop working at any time,
-- using them may be restricted by the terms of service of the respective provider – checking this, and the decision to use them, is your responsibility,
-- they ship without any credentials, certificates or keys; you supply your own.
+- sie sind von den jeweiligen Herstellern weder unterstützt noch genehmigt,
+- sie können jederzeit aufhören zu funktionieren,
+- ihre Nutzung kann durch die Nutzungsbedingungen des jeweiligen Anbieters eingeschränkt sein – das zu prüfen und über die Nutzung zu entscheiden, liegt in deiner Verantwortung,
+- sie werden ohne Zugangsdaten, Zertifikate oder Schlüssel ausgeliefert; diese bringst du selbst mit.
 
 ## Firmware (`firmware/`)
 
-Firmware for your own devices that work with HomeLite. Separate from plugins and not installed with them.
+Firmware für eigene Geräte, die mit HomeLite zusammenarbeiten. Sie ist von den Plugins getrennt und wird nicht mit ihnen installiert.
 
-| Folder | Purpose |
+| Ordner | Zweck |
 |---|---|
-| [`firmware/esp32-display`](firmware/esp32-display/README.md) | ESP32 with common SPI displays (PlatformIO, one environment per controller: ILI9341, ILI9486, ILI9488, ST7796, ST7789) for the `esp32-display` plugin: pages and tiles from HomeLite, touch to switch, screensaver with clock |
+| [`firmware/esp32-display`](firmware/esp32-display/README.md) | ESP32 mit gängigen SPI-Displays (PlatformIO, je Controller eine Umgebung: ILI9341, ILI9486, ILI9488, ST7796, ST7789) und Guition ESP32-4848S040 für das Plugin `esp32-display`: Seiten und Kacheln aus HomeLite, Schalten per Berührung, Bildschirmschoner mit Uhr |
 
-## Documentation
+## Dokumentation
 
-The documentation is currently written in German.
-
-| File | Content |
+| Datei | Inhalt |
 |---|---|
-| [docs/INSTALLATION.md](docs/INSTALLATION.md) | Installation, systemd, Raspberry Pi, update, backup |
-| [docs/SICHERHEIT.md](docs/SICHERHEIT.md) | Security measures, recommendations, running without root |
-| [docs/HANDBUCH.md](docs/HANDBUCH.md) | Full manual for all features |
-| [docs/FLOWS.md](docs/FLOWS.md) | Flow plugin: nodes, expressions, error handling, extending |
-| [docs/PLUGINS.md](docs/PLUGINS.md) | Plugin API (server, UI, MQTT, webhook, MCP) |
-| [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md) | Code structure and data flows |
-| [docs/CHANGELOG.md](docs/CHANGELOG.md) | Changes per version |
+| [docs/INSTALLATION.md](docs/INSTALLATION.md) | Installation, systemd, Raspberry Pi, Update, Backup |
+| [docs/SICHERHEIT.md](docs/SICHERHEIT.md) | Schutzmaßnahmen, Empfehlungen, Betrieb ohne root |
+| [docs/HANDBUCH.md](docs/HANDBUCH.md) | Vollständiges Handbuch aller Funktionen |
+| [docs/FLOWS.md](docs/FLOWS.md) | Plugin Flows: Knoten, Ausdrücke, Fehlerbehandlung, Erweitern |
+| [docs/PLUGINS.md](docs/PLUGINS.md) | Plugin-Schnittstelle (Server, Oberfläche, MQTT, Webhook, MCP) |
+| [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md) | Aufbau des Codes und Datenflüsse |
+| [docs/CHANGELOG.md](docs/CHANGELOG.md) | Änderungen je Version |
 
-## Security
+## Sicherheit
 
-Password login with a signed cookie; MCP and webhooks require a secret token. HomeLite belongs inside your home network. For remote access use a VPN or a reverse proxy with HTTPS. Only the key-protected paths `/mcp`, `/hook`, `/trigger` and `/where.html` answer requests from outside, with rate limiting and scanner blocking – details in [docs/SICHERHEIT.md](docs/SICHERHEIT.md).
+Anmeldung per Passwort mit signiertem Cookie; MCP und Webhooks verlangen ein geheimes Token. HomeLite gehört ins Heimnetz. Für den Zugriff von außen ein VPN oder einen Reverse-Proxy mit HTTPS verwenden. Von außen antworten ohne weitere Einstellung nur die per Schlüssel geschützten Pfade `/mcp`, `/hook`, `/trigger` und `/where.html`, mit Anfragenbegrenzung und Scanner-Sperre (Ausnahme: Tailscale Funnel) – Einzelheiten in [docs/SICHERHEIT.md](docs/SICHERHEIT.md).
 
-Plugins and flows run with the permissions of the HomeLite service. Install only plugins you trust.
+Plugins und Flows laufen mit den Rechten des HomeLite-Dienstes. Installiere nur Plugins, denen du vertraust.
 
-Personal data (`data/`) is excluded from the repository via `.gitignore`.
+Persönliche Daten (`data/`) sind über `.gitignore` vom Repository ausgeschlossen.
 
-## Disclaimer
+## Haftungsausschluss
 
-HomeLite is a private open-source project, provided **"as is", without warranty of any kind**, as stated in the [MIT License](LICENSE).
+HomeLite ist ein privates Open-Source-Projekt und wird **„wie besehen“, ohne jede Gewährleistung** bereitgestellt, wie in der [MIT-Lizenz](LICENSE) festgehalten (maßgeblich ist der englische Lizenztext).
 
-- **Not a safety or security product.** HomeLite, including the alarm, lock, heating, vehicle and charging functions, is not certified and must not be relied on to protect people or property. Do not use it as the only safeguard for anything where a failure could cause damage or injury.
-- **Mains voltage and vehicles.** Have electrical installations done by a qualified electrician. You are responsible for every command sent to your devices, heating system, vehicle or charger.
-- **Privacy.** If you use cameras, location tracking or presence detection, you are responsible for complying with the data protection laws that apply to you, including informing other people in your household and visitors.
-- **Third-party services.** You are responsible for complying with the terms of the services and accounts you connect.
+- **Kein Sicherheitsprodukt.** HomeLite, einschließlich der Alarm-, Schloss-, Heizungs-, Fahrzeug- und Ladefunktionen, ist nicht zertifiziert und darf nicht zum Schutz von Personen oder Sachen eingesetzt werden. Verwende es nicht als einzige Absicherung, wo ein Ausfall Schaden oder Verletzungen verursachen könnte.
+- **Netzspannung und Fahrzeuge.** Elektroinstallationen gehören in die Hände einer Elektrofachkraft. Für jeden Befehl an deine Geräte, Heizung, dein Fahrzeug oder Ladegerät bist du selbst verantwortlich.
+- **Datenschutz.** Wenn du Kameras, Ortung oder Anwesenheitserkennung nutzt, bist du für die Einhaltung des für dich geltenden Datenschutzrechts verantwortlich, einschließlich der Information von Mitbewohnern und Besuchern.
+- **Dienste Dritter.** Du bist dafür verantwortlich, die Bedingungen der verbundenen Dienste und Konten einzuhalten.
 
-## Trademarks
+## Marken
 
-All product names, brands and trademarks mentioned in this repository belong to their respective owners. They are used only to describe compatibility. HomeLite is an independent project and is **not affiliated with, endorsed by or sponsored by** any of these companies or projects.
+Alle in diesem Repository genannten Produktnamen und Marken gehören ihren jeweiligen Inhabern. Sie dienen nur der Beschreibung der Kompatibilität. HomeLite ist ein unabhängiges Projekt und steht **in keiner Verbindung zu diesen Unternehmen oder Projekten und wird von ihnen weder unterstützt noch gesponsert**.
 
-## Third-party code
+## Code von Dritten
 
-Some plugins bundle third-party open-source components under their own licenses. The license texts and notices are kept in the respective plugin folders (`NOTICE.md`, `LICENSE-*`).
+Einige Plugins enthalten Open-Source-Bestandteile Dritter unter deren eigenen Lizenzen. Lizenztexte und Hinweise liegen in den jeweiligen Plugin-Ordnern (`NOTICE.md`, `LICENSE-*`).
 
-## License
+## Lizenz
 
 [MIT](LICENSE) © Roland Friedl
 
-## Support the project
+## Projekt unterstützen
 
-HomeLite is free and has no ads. If you find it useful, a voluntary donation is welcome: [paypal.me/RolandFriedl](https://paypal.me/RolandFriedl). Donations are voluntary and do not entitle you to support or any other service.
+HomeLite ist kostenlos und werbefrei. Wenn es dir nützt, freue ich mich über eine freiwillige Spende: [paypal.me/RolandFriedl](https://paypal.me/RolandFriedl). Spenden sind freiwillig und begründen keinen Anspruch auf Unterstützung oder sonstige Leistungen.
 
-Bug reports and ideas: [GitHub Issues](https://github.com/friedlro/Homelite/issues).
+Fehler und Ideen: [GitHub Issues](https://github.com/friedlro/Homelite/issues).
