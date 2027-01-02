@@ -24,6 +24,7 @@ module.exports = (api) => {
         const a = args && typeof args === 'object' ? { ...args } : {};
         if (t.name === 'create_automation') a.enabled = false;      // immer ausgeschaltet
         if (t.name === 'update_automation') delete a.enabled;       // aktivieren nur durch den Nutzer
+        if (t.name === 'update_automation' && c.allowControl !== true) a.enabled = false; // ohne „Steuern“ keine laufende Automation umschreiben
         return api.core.call(t.name, a);
       },
     });

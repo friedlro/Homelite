@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.36.10
+
+- **Sicherheit (wichtig):** KI-Zugriff konnte Schlösser und Auto trotz abgeschaltetem „Aufsperren“ öffnen (über „aus“/„umschalten“ oder selbst angelegte Automationen). Die Grenzen gelten jetzt zentral für alles, was die KI auslöst. Unscharf schalten kann die KI gar nicht mehr; ohne „Steuern“ bleiben von ihr angelegte oder geänderte Automationen ausgeschaltet.
+- **Sicherheit:** Ein gefälschtes CoIoT-Paket kann kein Shelly mit Passwort mehr auf eine fremde Adresse umleiten (IP-Wechsel bei solchen Geräten bitte selbst eintragen). Speicherüberlauf durch CoIoT-Pakete und Absturz durch fehlerhafte MQTT-Nachrichten behoben.
+- **Sicherheit:** Der Header `Tailscale-Funnel-Request` gilt nur noch zusammen mit einer `*.ts.net`-Adresse. Änderungen über die API verlangen immer `Content-Type: application/json`. Anmeldesperre nicht mehr umgehbar, „Überall abmelden“ beendet auch Live-Verbindungen, neue Dateien nur für den Dienstbenutzer lesbar.
+- Node im SD-Karten-Image 22.24.0; `install.sh` aktualisiert die Python-Pakete. ESP32-Panel 1.5.1: Web-Verwaltung lehnt Anfragen fremder Webseiten ab.
+- Plugins bitte gesondert aktualisieren: Alarmzentrale 1.1.1, Alexa 1.0.2, Claude 1.1.1, ESP32-Display 1.5.2, Family Locator 1.0.1, Flows 1.0.3, Leapmotor 1.0.1, SIOCS 1.2.1, SSH 1.3.1, Tapo 1.0.3, Tomons 1.2.3, Tuya 1.2.1, WireGuard 1.0.2, Zigbee 1.6.1, Zigbee2MQTT 1.4.1.
+
 ## 1.36.9
 
 - **Sicherheit (wichtig): Plugin „Flows“ 1.0.2.** Ausdrücke `{{ }}` und Code-Knoten konnten die abgeschottete Umgebung verlassen und damit auf den Server zugreifen. Betroffen waren auch importierte Flows und von der KI angelegte Flows mit Ausdrücken. Bitte das Plugin gesondert aktualisieren (Einstellungen → Erweiterungen → Plugins).

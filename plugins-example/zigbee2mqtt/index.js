@@ -219,7 +219,7 @@ module.exports = (api) => {
       const res = await new Promise((resolve, reject) => { const t = setTimeout(() => { bk.wait = null; reject(new Error('Zigbee2MQTT hat nicht geantwortet')); }, 20000); bk.wait = (j) => { clearTimeout(t); resolve(j); }; try { req('backup', ''); } catch (e) { clearTimeout(t); bk.wait = null; reject(e); } });
       if (!res || res.status !== 'ok' || !res.data || !res.data.zip) throw new Error(`Zigbee2MQTT lieferte kein Backup${res && res.error ? ': ' + res.error : ''}`);
       const buf = Buffer.from(res.data.zip, 'base64'); if (!looksLikeZ2m(buf)) throw new Error('Die erhaltene Datei sieht nicht wie ein Zigbee2MQTT-Backup aus');
-      const name = `z2m-backup-${stamp()}${tag ? '-' + tag : ''}.zip`; fs.writeFileSync(path.join(bdir(), name), buf);
+      const name = `z2m-backup-${stamp()}${tag ? '-' + tag : ''}.zip`; fs.writeFileSync(path.join(bdir(), name), buf, { mode: 0o600 }); // enthält Netzschlüssel und MQTT-Passwort
       pruneBackups(); pushEv(`Backup erstellt: ${name} (${Math.round(buf.length / 1024)} kB)`); push(); return name;
     } finally { bk.busy = false; }
   }
@@ -229,7 +229,7 @@ module.exports = (api) => {
   api.route('DELETE', 'backup/:name', ({ params }) => { if (!okName(params.name)) throw new Error('Name ungültig'); try { fs.unlinkSync(path.join(bdir(), params.name)); } catch { /* egal */ } return { backups: listBackups() }; });
   api.route('POST', 'backup-upload', ({ body }) => {
     const buf = Buffer.from(String((body && body.b64) || ''), 'base64'); if (!looksLikeZ2m(buf)) throw new Error('Keine gültige Zigbee2MQTT-Backup-Datei (ZIP mit configuration.yaml und database.db erwartet)');
-    const name = `z2m-backup-${stamp()}-import.zip`; fs.writeFileSync(path.join(bdir(), name), buf); pruneBackups(); pushEv(`Backup hochgeladen: ${name}`); push(); return { name, backups: listBackups() };
+    const name = `z2m-backup-${stamp()}-import.zip`; fs.writeFileSync(path.join(bdir(), name), buf, { mode: 0o600 }); pruneBackups(); pushEv(`Backup hochgeladen: ${name}`); push(); return { name, backups: listBackups() };
   });
   // Restore: Zigbee2MQTT bietet dafür keine Schnittstelle (es überschreibt seine Dateien beim Beenden). Darum ein Skript für den Rechner von Zigbee2MQTT.
   api.route('GET', 'restore-script/:name', ({ params }) => {

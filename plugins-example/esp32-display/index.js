@@ -134,7 +134,7 @@ module.exports = (api) => {
   const saveCams = (l) => api.kv.set('cams', l);
   const viewers = new Map();   // Display-ID -> { tid, cam, until }
   const streams = new Map();   // Kamera-ID -> { p, buf, nr, timer, stderr }
-  const maskUrl = (u) => String(u || '').replace(/\/\/[^@/]*@/, '//***@');
+  const maskUrl = (u) => String(u || '').replace(/\/\/[^/?#]*@/, '//***@').replace(/([?&](?:pass(?:word)?|pwd|token|auth|key)=)[^&]*/gi, '$1***');
   const camClean = (c, s) => { let t = String(s || ''); const m = /\/\/([^@/]*)@/.exec(c.url || ''); if (m) for (const part of [m[1], ...m[1].split(':')]) if (part.length >= 4) t = t.split(part).join('***'); return t; };
   const ffbin = () => cfg().ffmpeg || 'ffmpeg';
   const camW = () => Math.min(480, Math.max(160, Number(cfg().camWidth) || 480));
@@ -213,7 +213,8 @@ module.exports = (api) => {
     const id = slug(body.id) || slug(body.name) || ('cam' + Date.now().toString(36)); const l = cams();
     const old = l.find((x) => x.id === (body.origId || id));
     let url = String(body.url || '').trim();
-    if (url.includes('//***@') && old) url = old.url;   // maskierte Adresse: gespeicherte Zugangsdaten behalten
+    if (old && (url === maskUrl(old.url) || url.includes('//***@'))) url = old.url;
+    else if (url.includes('***')) throw new Error('Bitte die Zugangsdaten in der Adresse neu eingeben (*** ist nur die Abdeckung)');   // maskierte Adresse: gespeicherte Zugangsdaten behalten
     if (!/^(rtsps?|https?):\/\//i.test(url)) throw new Error('Adresse muss mit rtsp://, rtsps://, http:// oder https:// beginnen');
     const c = { id, name: clean(body.name, 30) || id, url: url.slice(0, 400) };
     const i = l.findIndex((x) => x.id === (body.origId || id));

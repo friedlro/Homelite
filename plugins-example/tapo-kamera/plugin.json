@@ -1,7 +1,7 @@
 {
   "id": "tapo-kamera",
   "name": "TP-Link Tapo Kameras",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Tapo-Kameras (C100, C200, C210, C310, C500 …) lokal über ONVIF und RTSP: Bewegung, Person, Fahrzeug, Tier und Sabotage als Geräte (für Regeln und Alarmzentrale), Schwenken/Neigen und Positionen, Standbild und Live-Ansicht. Ohne Cloud.",
   "author": "HomeLite",
   "icon": "📹",
@@ -42,7 +42,7 @@
       "help": "Kleiner = weniger Rechenlast und Arbeitsspeicher (320–1280)."
     }
   ],
-  "changelog": {
+  "changelog": { "1.0.3": "Sicherheit: Zugangsdaten in Fehlermeldungen verdeckt.",
     "1.0.2": "Sicherheit: ffmpeg darf nur noch Netzwerk-Protokolle verwenden.", "1.0.1": "Verbindungsfehler „socket hang up“ behoben, Fehlermeldungen gedrosselt."
   }
 }

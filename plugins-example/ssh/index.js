@@ -6,6 +6,9 @@ const { spawn, execFile } = require('child_process');
 
 const MAX_OUT = 20000;
 
+// Passwörter in Befehlen nicht ins Protokoll schreiben (es ist auch für den KI-Zugriff lesbar)
+const hide = (c) => String(c).replace(/((?:sshpass\s+-p\s*|--?pass(?:word)?[= ]|(?:password|passwd|token|secret|api_?key)=|Bearer\s+))('[^']*'|"[^"]*"|\S+)/gi, '$1***');
+
 module.exports = (api) => {
   const dir = api.dataDir;
   const key = path.join(dir, 'id_ed25519');
@@ -73,9 +76,9 @@ module.exports = (api) => {
         finished = true;
         clearTimeout(to);
         const r = { host: h.name, exit: killed ? null : code, stdout: out, stderr: err || undefined, truncated: cut || undefined, error: killed ? `Zeitlimit (${timeoutS} s) überschritten` : msg, ms: Date.now() - t0 };
-        history.unshift({ ts: Date.now(), host: h.name, cmd: command.slice(0, 300), exit: r.exit, by, err: r.error || '' });
+        history.unshift({ ts: Date.now(), host: h.name, cmd: hide(command).slice(0, 300), exit: r.exit, by, err: r.error || '' });
         history.length = Math.min(history.length, 50);
-        api.log('info', `${by}: ${h.name}$ ${command.slice(0, 200)} → ${r.error || 'Exit ' + r.exit}`);
+        api.log('info', `${by}: ${h.name}$ ${hide(command).slice(0, 200)} → ${r.error || 'Exit ' + r.exit}`);
         api.emit({ history });
         resolve(r);
       };
@@ -159,10 +162,10 @@ module.exports = (api) => {
         visible = buf.slice(0, buf.length - hold);
       }
       if (visible.length) { total += visible.length; if (total <= 300000) emit({ out: plain(visible) }); else if (!J.cut) { J.cut = true; emit({ out: '\n[… Ausgabe gekürzt]\n' }); } }
-      buf = i >= 0 ? buf.slice(i) : buf.slice(buf.length - hold);
+      buf = endInfo ? '' : i >= 0 ? buf.slice(i, i + 10000) : buf.slice(buf.length - hold); // nach der Endmarke nichts mehr sammeln
     };
     p.stdout.on('data', (d) => { buf += d; flush(false); });
-    p.stderr.on('data', (d) => { emit({ out: plain(String(d)), err: true }); });
+    p.stderr.on('data', (d) => { total += d.length; if (total <= 300000) emit({ out: plain(String(d)), err: true }); });
     const fin = (code, msg) => {
       if (finished) return;
       finished = true;
@@ -170,9 +173,9 @@ module.exports = (api) => {
       flush(true);
       jobs.delete(job);
       const err = J.timeout ? 'Zeitlimit (10 Minuten) überschritten' : J.killed ? 'Abgebrochen' : msg;
-      history.unshift({ ts: Date.now(), host: h.name, cmd: cmd.slice(0, 300), exit: endInfo ? endInfo.exit : code, by: 'Terminal', err: err || '' });
+      history.unshift({ ts: Date.now(), host: h.name, cmd: hide(cmd).slice(0, 300), exit: endInfo ? endInfo.exit : code, by: 'Terminal', err: err || '' });
       history.length = Math.min(history.length, 50);
-      api.log('info', `Terminal: ${h.name}$ ${cmd.slice(0, 200)} → ${err || 'Exit ' + (endInfo ? endInfo.exit : code)}`);
+      api.log('info', `Terminal: ${h.name}$ ${hide(cmd).slice(0, 200)} → ${err || 'Exit ' + (endInfo ? endInfo.exit : code)}`);
       api.emit({ history });
       emit({ done: true, exit: endInfo ? endInfo.exit : code, cwd: endInfo ? endInfo.cwd : undefined, error: err || undefined });
     };

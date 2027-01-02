@@ -26,6 +26,11 @@
 - **Alexa (ab Plugin 1.0.1):** nimmt nur Anfragen direkt aus dem Heimnetz an, keine über Proxy oder Tunnel weitergeleiteten.
 - **Kameras (Tapo ab 1.0.2, ESP32-Display ab 1.5.1):** ffmpeg darf nur Netzwerk-Protokolle verwenden und keine lokalen Dateien lesen.
 
+## KI-Grenzen und Netzwerk (1.36.10)
+- **KI-Zugriff:** Ohne „Aufsperren“ lassen sich Schlösser nur zusperren, Auto-Entriegeln/Kofferraum sind gesperrt – auch über Automationen und Flows, die die KI ausführt. Unscharf schalten ist der KI nicht möglich. Ohne „Steuern“ bleiben von der KI angelegte Automationen ausgeschaltet.
+- **Shelly mit Passwort:** IP-Wechsel werden nicht automatisch übernommen.
+- **Leapmotor (ab 1.0.1):** Der Serverschlüssel wird beim ersten Kontakt gemerkt. Nach einem Zertifikatswechsel des Herstellers `data/plugin-data/leapmotor/gateway_pin.json` löschen.
+
 Plugins werden gesondert aktualisiert: Einstellungen → Erweiterungen → Plugins.
 
 ## Was du tun solltest

@@ -70,7 +70,7 @@ fi
 echo "==> Python-Umgebung (Apple TV, Leapmotor, Tuya)"
 $SUDO -u "$RUNUSER" bash -c "cd $DEST && [ -d .venv ] || python3 -m venv .venv"
 PYPK="requests cryptography paho-mqtt tinytuya"; [ "${WITH_APPLETV:-1}" = 1 ] && PYPK="$PYPK pyatv srptools<2"
-$SUDO -u "$RUNUSER" "$DEST/.venv/bin/pip" install -q $PYPK || echo "WARNUNG: einige Python-Pakete fehlen (nur für Apple TV/Leapmotor/Tuya nötig)"
+$SUDO -u "$RUNUSER" "$DEST/.venv/bin/pip" install -q --upgrade --prefer-binary pip $PYPK || echo "WARNUNG: einige Python-Pakete fehlen (nur für Apple TV/Leapmotor/Tuya nötig)"
 
 echo "==> systemd-Dienst"
 $SUDO tee /etc/systemd/system/homelite.service >/dev/null <<UNIT

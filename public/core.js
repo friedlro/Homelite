@@ -23,7 +23,7 @@ function h(tag, attrs, ...kids) {
 async function api(method, url, body) {
   const r = await fetch(url, {
     method,
-    headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
+    headers: method !== 'GET' ? { 'Content-Type': 'application/json' } : {},
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   let j = {};

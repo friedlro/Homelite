@@ -10,6 +10,13 @@ const CHAIN = 'HL_WG';
 const IP_RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 const CIDR_RE = /^(\d{1,3}\.){3}\d{1,3}\/\d{1,2}$/;
 const EXTRA_RE = /^(\d{1,3}\.){3}\d{1,3}(\/\d{1,2})?(:(tcp|udp):\d{1,5})?$/;
+// Ziel vollständig prüfen: ein ungültiger Wert ließe iptables mitten im Regelwerk abbrechen
+const validExtra = (x) => {
+  if (!EXTRA_RE.test(x)) return false;
+  const [addr, , port] = x.split(':'); const [ip, bits] = addr.split('/');
+  return ip.split('.').every((n) => Number(n) <= 255) && (bits === undefined || Number(bits) <= 32) && (port === undefined || (Number(port) >= 1 && Number(port) <= 65535));
+};
+const PRIVATE = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'];
 const HOST_RE = /^[A-Za-z0-9.\-]{1,200}(:\d{1,5})?$/;
 
 const ip2n = (s) => { const m = IP_RE.exec(s); if (!m || m.slice(1).some((x) => Number(x) > 255)) return null; return ((Number(m[1]) << 24) | (Number(m[2]) << 16) | (Number(m[3]) << 8) | Number(m[4])) >>> 0; };
@@ -71,7 +78,7 @@ module.exports = (api) => {
   function cleanPerms(p) {
     p = p || {}; const extra = [];
     for (const x of (Array.isArray(p.extra) ? p.extra : String(p.extra || '').split(/[\s,;]+/)).map((v) => String(v).trim()).filter(Boolean)) {
-      if (!EXTRA_RE.test(x)) throw new Error(`Ziel „${x}“ ungültig (Beispiele: 192.168.50.10, 192.168.50.0/24, 192.168.50.10:tcp:8123)`);
+      if (!validExtra(x)) throw new Error(`Ziel „${x}“ ungültig (Beispiele: 192.168.50.10, 192.168.50.0/24, 192.168.50.10:tcp:8123)`);
       extra.push(x);
     }
     return { lan: !!p.lan, internet: !!p.internet, peers: !!p.peers, extra };
@@ -122,22 +129,26 @@ module.exports = (api) => {
     await quiet('-N', CHAIN);
     try { await ipt('-C', 'FORWARD', '-j', CHAIN); } catch { await ipt('-I', 'FORWARD', '1', '-j', CHAIN); }
     await ipt('-F', CHAIN);
-    await ipt('-A', CHAIN, '-m', 'conntrack', '--ctstate', 'RELATED,ESTABLISHED', '-j', 'ACCEPT');
+    // Zuerst die Schlussregel setzen und alle Erlaubnisse davor einfügen: bricht etwas ab, bleibt das VPN gesperrt statt offen
+    await ipt('-A', CHAIN, '-s', o.sn.cidr, '-j', 'DROP');
+    let pos = 1;
+    const add = (...r) => ipt('-I', CHAIN, String(pos++), ...r);
+    await add('-m', 'conntrack', '--ctstate', 'RELATED,ESTABLISHED', '-j', 'ACCEPT');
     for (const p of db.peers) {
       const u = userOf(p.userId); if (!p.enabled || !u || !u.enabled) continue;
       const src = ['-s', p.ip + '/32'];
-      for (const x of u.perms.extra) { const [a, pr, po] = x.split(':'); const d = a.includes('/') ? a : a + '/32'; await ipt('-A', CHAIN, ...src, '-d', d, ...(pr ? ['-p', pr, '--dport', po] : []), '-j', 'ACCEPT'); }
-      if (!u.perms.lan && o.lan) await ipt('-A', CHAIN, ...src, '-d', o.lan.cidr, '-j', 'DROP');
-      if (!u.perms.peers) await ipt('-A', CHAIN, ...src, '-d', o.sn.cidr, '-j', 'DROP');
-      if (u.perms.internet) await ipt('-A', CHAIN, ...src, '-j', 'ACCEPT');
+      for (const x of u.perms.extra.filter(validExtra)) { const [a, pr, po] = x.split(':'); const d = a.includes('/') ? a : a + '/32'; await add(...src, '-d', d, ...(pr ? ['-p', pr, '--dport', po] : []), '-j', 'ACCEPT'); }
+      if (!u.perms.lan && o.lan) await add(...src, '-d', o.lan.cidr, '-j', 'DROP');
+      if (!u.perms.peers) await add(...src, '-d', o.sn.cidr, '-j', 'DROP');
+      else await add(...src, '-d', o.sn.cidr, '-j', 'ACCEPT');
+      // Ohne eingetragenes Heimnetz: „Internet ohne Heimnetz“ sperrt alle privaten Netze
+      if (u.perms.internet && !u.perms.lan && !o.lan) for (const n of PRIVATE) await add(...src, '-d', n, '-j', 'DROP');
+      if (u.perms.internet) await add(...src, '-j', 'ACCEPT');
       else {
-        if (u.perms.lan && o.lan) await ipt('-A', CHAIN, ...src, '-d', o.lan.cidr, '-j', 'ACCEPT');
-        if (u.perms.peers) await ipt('-A', CHAIN, ...src, '-d', o.sn.cidr, '-j', 'ACCEPT');
-        await ipt('-A', CHAIN, ...src, '-j', 'DROP');
+        if (u.perms.lan && o.lan) await add(...src, '-d', o.lan.cidr, '-j', 'ACCEPT');
+        await add(...src, '-j', 'DROP');
       }
     }
-    // Alles andere aus dem VPN-Netz wird verworfen
-    await ipt('-A', CHAIN, '-s', o.sn.cidr, '-j', 'DROP');
     // NAT: Antworten aus dem Heimnetz/Internet müssen zum Server zurückfinden
     const nat = ['-t', 'nat'];
     await quiet(...nat, '-N', CHAIN + '_NAT');
@@ -145,7 +156,10 @@ module.exports = (api) => {
     await ipt(...nat, '-F', CHAIN + '_NAT');
     await ipt(...nat, '-A', CHAIN + '_NAT', '-s', o.sn.cidr, '!', '-o', o.iface, '-j', 'MASQUERADE');
   }
-  async function apply() {
+  // nacheinander: zwei gleichzeitige Läufe würden die Regeln vermischen
+  let chain = Promise.resolve();
+  function apply() { const r = chain.then(applyNow); chain = r.catch(() => {}); return r; }
+  async function applyNow() {
     ensureDb(); const o = opts(); S.err = '';
     try {
       S.tools = { wg: await has('wg'), wgQuick: await has('wg-quick'), iptables: await has('iptables') };

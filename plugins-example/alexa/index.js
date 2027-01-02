@@ -111,6 +111,8 @@ module.exports = (api) => {
     if (!lanOnly(req.socket.remoteAddress)) { res.writeHead(403); return res.end(); }
     // Anfragen über einen lokalen Weiterleiter (Reverse-Proxy, Tunnel) stammen in Wahrheit von außen
     if (req.headers['x-forwarded-for']) { res.writeHead(403); return res.end(); }
+    // Nur Aufrufe per IP-Adresse (wie Echo): sperrt Webseiten, die per DNS-Rebinding die Bridge ansprechen
+    if (req.headers.host && !/^(\d{1,3}\.){3}\d{1,3}(:\d+)?$|^\[[0-9a-f:.]+\](:\d+)?$/i.test(req.headers.host)) { res.writeHead(403); return res.end(); }
     const chunks = [];
     let size = 0;
     for await (const c of req) { chunks.push(c); size += c.length; if (chunks.length > 64 || size > 65536) break; }
@@ -176,11 +178,11 @@ module.exports = (api) => {
     sock.on('error', (e) => { st.error = 'SSDP: ' + e.message; api.log('warn', st.error); publish(); });
     sock.on('message', (msg, rinfo) => {
       const t = msg.toString();
-      if (!/^M-SEARCH/i.test(t)) return;
+      if (!rinfo.port || !/^M-SEARCH/i.test(t)) return; // Absender-Port 0 würde beim Antworten abstürzen
       const m = /^ST:\s*(.+)$/im.exec(t);
       const want = m ? m[1].trim() : 'ssdp:all';
       const targets = want === 'ssdp:all' ? STS() : STS().filter((x) => x.toLowerCase() === want.toLowerCase());
-      if (/MAN:\s*"ssdp:discover"/i.test(t) || targets.length) for (const s of targets) setTimeout(() => sock && sock.send(ssdpReply(rinfo.address, s), rinfo.port, rinfo.address), Math.random() * 400);
+      if (/MAN:\s*"ssdp:discover"/i.test(t) || targets.length) for (const s of targets) setTimeout(() => { try { if (sock) sock.send(ssdpReply(rinfo.address, s), rinfo.port, rinfo.address); } catch { /* ungültiger Absender */ } }, Math.random() * 400);
     });
     sock.bind(1900, () => {
       try { sock.addMembership('239.255.255.250', st.ip); sock.setMulticastInterface(st.ip); sock.setMulticastTTL(2); } catch (e) { st.error = 'SSDP: ' + e.message; api.log('warn', st.error); }

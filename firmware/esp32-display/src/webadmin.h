@@ -16,7 +16,16 @@ static uint32_t restartAt = 0;
 static bool otaBad = false;
 static size_t otaSize = 0;
 
+// Fremde Webseiten dürfen nichts am Panel ändern: Browser schicken bei POST immer „Origin“ mit
+static bool originOk() {
+  String o = web.header("Origin");
+  if (!o.length()) return true;
+  int i = o.indexOf("://");
+  return i > 0 && o.substring(i + 3).equalsIgnoreCase(web.hostHeader());
+}
+
 static bool authOk() {
+  if (!originOk()) { web.send(403, "text/plain", "forbidden"); return false; }
   if (S.adminPass.length() == 0) return true;
   if (web.authenticate("admin", S.adminPass.c_str())) return true;
   web.requestAuthentication(BASIC_AUTH, "HomeLite Panel");
@@ -239,6 +248,7 @@ static void handleUpdateDone() {
 }
 
 static void handleUpdateData() {
+  if (!originOk()) return;
   if (S.adminPass.length() && !web.authenticate("admin", S.adminPass.c_str())) return;
   HTTPUpload& u = web.upload();
   if (u.status == UPLOAD_FILE_START) {
@@ -261,6 +271,8 @@ static void startWeb() {
   static bool started = false;
   if (started) return;
   started = true;
+  static const char* headers[] = {"Origin"};
+  web.collectHeaders(headers, 1);
   web.on("/", HTTP_GET, sendRoot);
   web.on("/save", HTTP_POST, handleSave);
   web.on("/export", HTTP_GET, handleExport);

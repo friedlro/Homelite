@@ -58,7 +58,7 @@ module.exports = (api) => {
       const o = {};
       for (const [s, p] of people) o[s] = { name: p.name, lat: p.lat, lon: p.lon, acc: p.acc, batt: p.batt, bs: p.bs, vel: p.vel, tst: p.tst, seen: p.seen, status: p.status, user: p.user, device: p.device, conn: p.conn };
       try { api.kv.set('people', o); } catch { /* ignorieren */ }
-      try { fs.writeFileSync(tripsFile + '.tmp', JSON.stringify(trips)); fs.renameSync(tripsFile + '.tmp', tripsFile); } catch (e) { warnOnce('write', 'Fahrten nicht gespeichert: ' + e.message); }
+      try { fs.writeFileSync(tripsFile + '.tmp', JSON.stringify(trips), { mode: 0o600 }); fs.renameSync(tripsFile + '.tmp', tripsFile); } catch (e) { warnOnce('write', 'Fahrten nicht gespeichert: ' + e.message); }
     }, 4000);
   }
 
@@ -280,7 +280,7 @@ module.exports = (api) => {
 
   function onLocation(slug, p, m) {
     const lat = Number(m.lat); const lon = Number(m.lon);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
     const ts = m.tst > 0 ? m.tst * 1000 : now();
     if (p.tst && ts < p.tst) return; // gepufferte, ältere Messung
     let vel = Number(m.vel);
@@ -312,8 +312,10 @@ module.exports = (api) => {
     const json = (status, o) => ({ status, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
     const s = String(sub || '').replace(/^\/+|\/+$/g, '');
     if (s === 'ok') {
-      const ok = crashOk(String((query && query.p) || ''));
-      return { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' }, body: `<meta name=viewport content="width=device-width"><body style="font:20px sans-serif;padding:2em">${ok ? '✅ Danke, ist notiert.' : 'Keine offene Abfrage.'}</body>` };
+      // Erst der Knopf (POST) bestätigt: Link-Vorschauen und Scanner rufen nur per GET auf
+      const page = (t) => ({ status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' }, body: `<meta name=viewport content="width=device-width"><body style="font:20px sans-serif;padding:2em">${t}</body>` });
+      if (method !== 'POST') return page('<form method="post"><button style="font:inherit;padding:1em 2em">Mir geht es gut</button></form>');
+      return page(crashOk(String((query && query.p) || '')) ? '✅ Danke, ist notiert.' : 'Keine offene Abfrage.');
     }
     if (s !== '' && s !== 'owntracks') return json(404, { error: 'unbekannt' });
     if (method === 'GET') return json(200, { ok: true });
@@ -393,7 +395,7 @@ module.exports = (api) => {
   });
 
   for (const [s, p] of people) publishDevices(s, p);
-  api.log('info', `Family Locator bereit – Webhook: ${api.http.url().path}`);
+  api.log('info', 'Family Locator bereit – Webhook-Adresse steht auf der Seite „Familie“');
   return {
     stop() {
       if (emitT) clearTimeout(emitT);

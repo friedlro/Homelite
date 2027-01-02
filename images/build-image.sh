@@ -7,7 +7,7 @@
 # Prüfe die Prüfsumme des Basis-Images selbst (sha256/sha1 vom Anbieter), bevor du es verwendest.
 set -euo pipefail
 BASE=$1; PART=$2; OLDHOST=$3; OUT=$4; GROW_MB=${GROW_MB:-600}
-NODE_VER=${NODE_VER:-22.23.4}
+NODE_VER=${NODE_VER:-22.24.0}
 HERE=$(cd "$(dirname "$0")/.." && pwd); W=$(mktemp -d)
 cleanup(){ umount "$W/mnt" 2>/dev/null || true; [ -n "${LD:-}" ] && losetup -d "$LD" 2>/dev/null || true; }; trap cleanup EXIT
 xz -dc "$BASE" > "$OUT"

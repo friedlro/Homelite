@@ -42,6 +42,7 @@ module.exports = (api) => {
     if (proc) return;
     const bin = pythonBin();
     const p = spawn(bin, [process.env.HOMELITE_SIOCS_BRIDGE || path.join(__dirname, 'siocs_bridge.py')], { stdio: ['pipe', 'pipe', 'pipe'] });
+    p.stdin.on('error', () => {}); // beendete Brücke: kein Absturz durch EPIPE
     proc = p; stderr = [];
     readline.createInterface({ input: p.stdout }).on('line', (line) => {
       let m; try { m = JSON.parse(line); } catch { return; }

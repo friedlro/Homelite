@@ -1,7 +1,7 @@
 {
   "id": "leapmotor",
   "name": "Leapmotor",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Leapmotor-Auto (T03, C10 …) über die Leapmotor-Cloud (inoffiziell): Ladestand, Reichweite, Reifendruck, Standort mit Karte, Sensoren als Geräte und Fernbefehle (Klima, Verriegeln, Vorheizen …). Früher fest in HomeLite eingebaut.",
   "author": "HomeLite (Client nach kerniger/leapmotor-ha)",
   "icon": "🚗",
@@ -21,7 +21,7 @@
     { "key": "keyPath", "label": "Eigener Schlüssel (optional, Pfad)", "type": "text" },
     { "key": "room", "label": "Raum für die Geräte (optional)", "type": "text", "default": "" }
   ],
-  "changelog": {
+  "changelog": { "1.0.1": "Sicherheit: Server des Herstellers wird wieder geprüft (Schlüssel wird beim ersten Kontakt gemerkt), Zugangsdaten nicht mehr in der Prozessliste.",
     "1.0.0": "Leapmotor ist jetzt ein Plugin (vorher fest in HomeLite). Zugangsdaten und Zertifikate werden beim Update übernommen; Geräte (Ladestand, Reichweite, …), KI-Werkzeuge get_car/car_command, Automations-Aktion „Leapmotor“ bleiben."
   }
 }

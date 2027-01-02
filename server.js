@@ -1,4 +1,5 @@
 'use strict';
+process.umask(0o077); // Datenbank, Sicherungen und Protokolle nur für den Dienstbenutzer
 // Arbeitsspeicher: Heap von HomeLite begrenzen (V8 räumt dann früher auf). Eigene Vorgabe per NODE_OPTIONS hat Vorrang.
 if (!/max-old-space-size/.test(process.env.NODE_OPTIONS || '')) require('v8').setFlagsFromString('--max-old-space-size=256');
 const http = require('http');
@@ -71,8 +72,9 @@ async function notify(title, message) {
   if (!r.ok) throw new Error('ntfy HTTP ' + r.status);
 }
 
+const aiguard = require('./lib/aiguard');
 // Automations-Aktion „Leapmotor“: läuft über das Plugin „leapmotor“ (api.expose)
-const pluginCar = { command: async (name) => { const p = plugins.useExposed('leapmotor'); if (!p) throw new Error('Plugin „Leapmotor“ ist nicht installiert oder nicht aktiv'); return p.command(name); } };
+const pluginCar = { command: async (name) => { aiguard.checkCar(name); const p = plugins.useExposed('leapmotor'); if (!p) throw new Error('Plugin „Leapmotor“ ist nicht installiert oder nicht aktiv'); return p.command(name); } };
 const engine = createEngine({ store, devices, presence, heating, car: pluginCar, notify, log,
   restart: () => { if (!updater.underSystemd()) throw new Error('HomeLite läuft nicht unter systemd – Neustart nicht möglich'); setTimeout(() => shutdown(), 1000); } });
 const createHistory = require('./lib/history');
@@ -489,15 +491,19 @@ route('PUT', '/api/security', ({ body }) => {   // Schutz vor Zugriffen von auß
   log('info', `Sicherheit: Außen-Sperre ${s.lockExternal ? 'an' : 'AUS'}`);
   return guard.status();
 });
+// offene Live-Verbindungen beenden – sie bekämen sonst auch mit ungültigem Cookie weiter Daten
+const dropStreams = () => setTimeout(() => { for (const c of clients) c.end(); clients.clear(); }, 200);
 route('POST', '/api/logout-all', () => {   // alle Sitzungen (alle Geräte/Browser) ungültig machen
   cfg().auth.secret = crypto.randomBytes(32).toString('hex'); store.save();
   log('info', 'Sicherheit: alle Sitzungen abgemeldet');
+  dropStreams();
   return { ok: true, relogin: true };
 });
 route('PUT', '/api/password', ({ body }) => {
   if (!store.checkPassword(body.current || '')) throw new HttpError(403, 'Aktuelles Passwort falsch');
   if (typeof body.password !== 'string' || body.password.length < 8 || body.password.length > 200) throw bad('Mindestens 8 Zeichen');
   store.setPassword(body.password);
+  dropStreams();
   cfg().auth.secret = crypto.randomBytes(32).toString('hex');
   store.save();
   return { ok: true, relogin: true };
@@ -1161,6 +1167,7 @@ const server = http.createServer(async (req, res) => {
     // Zugriffe von außen (Internet/Funnel): nur Schlüssel-Pfade, Anfragenbegrenzung, Scanner-Sperre
     const g = guard.classify(req);
     if (g.external || g.funnel) {
+      if (/%2f|%5c/i.test(p)) { res.writeHead(404); res.end(); return undefined; }
       if (limited(req, 'scan', 30) || guard.rateExceeded(g.ip)) { res.writeHead(429, { 'Retry-After': '600', 'Content-Type': 'text/plain' }); res.end('Zu viele Anfragen'); return undefined; }
       if (g.external && guard.locked() && !guard.allowedPath(p)) {
         failed(req, 'scan', 30); guard.noteBlocked(g.ip, p);
@@ -1191,6 +1198,8 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/login' && req.method === 'POST') {
       if (limited(req, 'login', 8)) throw new HttpError(429, 'Zu viele Versuche, bitte später erneut');
       const body = await readBody(req, 4096);
+      // erneut prüfen: viele gleichzeitige Anfragen mit verzögertem Inhalt kämen sonst an der Sperre vorbei
+      if (limited(req, 'login', 8)) throw new HttpError(429, 'Zu viele Versuche, bitte später erneut');
       if (typeof body.password !== 'string' || body.password.length > 200 || !store.checkPassword(body.password)) {
         failed(req, 'login', 8);
         await new Promise((r) => setTimeout(r, 600));
@@ -1232,7 +1241,9 @@ const server = http.createServer(async (req, res) => {
       return undefined;
     }
 
-    if (req.method !== 'GET' && !(req.headers['content-type'] || '').includes('application/json') && req.headers['content-length'] !== '0' && req.headers['content-length'] !== undefined) {
+    // Genau „application/json“, auch ohne Inhalt: nur so muss ein fremder Browser vorher fragen (und wird abgelehnt)
+    // (DELETE fragt ein fremder Browser ohnehin vorher an)
+    if (req.method !== 'GET' && req.method !== 'DELETE' && String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase() !== 'application/json') {
       throw new HttpError(415, 'JSON erwartet');
     }
     for (const [method, re, fn] of routes) {

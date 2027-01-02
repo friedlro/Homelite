@@ -165,21 +165,46 @@ module.exports = (api) => {
   });
 
   // ---------- KI-Werkzeuge (nur am eigenen Endpunkt und im MCP von HomeLite) ----------
+  // Passwörter, Token und Kopfzeilen gehen nie an die KI; beim Speichern bleiben die alten Werte erhalten
+  const HIDDEN = '***';
+  const SECRET_KEY = /secret|passw|^pass$|token|authorization|headers|api_?key|cookie/i;
+  const redact = (v, k = '') => {
+    if (SECRET_KEY.test(k) && v !== undefined && v !== null && v !== '' && !(typeof v === 'object' && !Object.keys(v).length)) return HIDDEN;
+    if (Array.isArray(v)) return v.map((x) => redact(x));
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([n, x]) => [n, redact(x, n)]));
+    return v;
+  };
+  const unredact = (v, old) => {
+    if (v === HIDDEN) return old === undefined ? '' : old;
+    if (Array.isArray(v)) return v.map((x, i) => unredact(x, Array.isArray(old) ? old[i] : undefined));
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([n, x]) => [n, unredact(x, old && typeof old === 'object' ? old[n] : undefined)]));
+    return v;
+  };
+  const keepSecrets = (a) => {
+    const old = a && a.id ? byId(a.id) : null;
+    if (!a || !Array.isArray(a.nodes)) return a;
+    return { ...a, nodes: a.nodes.map((n) => {
+      const o = old && old.nodes.find((x) => x.id === (n && n.id));
+      // Gespeicherte Geheimnisse nur behalten, wenn Typ und Ziel gleich bleiben – sonst könnte die KI sie woandershin schicken
+      const same = o && o.type === n.type && (o.cfg || {}).url === ((n.cfg || {}).url);
+      return n && n.cfg ? { ...n, cfg: unredact(n.cfg, same ? o.cfg : undefined) } : n;
+    }) };
+  };
   const summary = (f) => ({ id: f.id, name: f.name, enabled: f.enabled, nodes: f.nodes.length, triggers: f.nodes.filter((n) => (registry.get(n.type) || {}).trigger || (registry.get(n.type) || {}).start).map((n) => n.type) });
   try {
     api.mcp.tool({ name: 'flows_node_types', description: 'Flows: Liste aller Knotentypen mit Feldern (key/type/default), Ausgängen und Beschreibung. Vor flows_save aufrufen.', readOnly: true, inputSchema: { type: 'object', properties: {} },
       run: () => dynCatalog().filter((n) => !n.noMcp).map((n) => ({ type: n.type, label: n.label, category: n.category, desc: n.desc, outputs: n.outputs, labels: n.labels, dyn: n.dyn, fields: (n.fields || []).filter((f) => f.type !== 'hookurl').map((f) => ({ key: f.key, type: f.type, label: f.label, default: f.default, options: f.options, item: f.item && f.item.map((i) => ({ key: i.key, type: i.type, options: i.options, default: i.default })) })) })) });
     api.mcp.tool({ name: 'flows_list', description: 'Flows: alle Flows (Name, an/aus, Auslöser).', readOnly: true, inputSchema: { type: 'object', properties: {} }, run: () => flows.map(summary) });
-    api.mcp.tool({ name: 'flows_get', description: 'Flows: kompletten Flow lesen (Knoten, Verbindungen).', readOnly: true, inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] }, run: (a) => byId(a.id) || bad('Flow nicht gefunden') });
+    api.mcp.tool({ name: 'flows_get', description: 'Flows: kompletten Flow lesen (Knoten, Verbindungen).', readOnly: true, inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] }, run: (a) => redact(byId(a.id) || bad('Flow nicht gefunden')) });
     api.mcp.tool({
       name: 'flows_save', description: 'Flows: Flow anlegen oder ändern (mit id = ändern). nodes: [{id,type,name,x,y,cfg}], edges: [{from,out,to}] (out = Nummer des Ausgangs ab 0). Neue/geänderte Flows sind IMMER ausgeschaltet; der Nutzer schaltet sie selbst ein. Ausdrücke in Feldern: {{ payload.x }}.', control: true,
       inputSchema: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, nodes: { type: 'array', items: { type: 'object' } }, edges: { type: 'array', items: { type: 'object' } }, settings: { type: 'object' }, note: { type: 'string' } }, required: ['name', 'nodes'] },
-      run: (a) => summary(putFlow(a, { fromAi: true })),
+      run: (a) => summary(putFlow(keepSecrets(a), { fromAi: true })),
     });
     api.mcp.tool({ name: 'flows_run', description: 'Flows: einen Flow einmal ausführen (Testlauf) und das Ergebnis lesen. Führt echte Aktionen aus!', control: true, inputSchema: { type: 'object', properties: { id: { type: 'string' }, payload: {} }, required: ['id'] },
       run: async (a) => { const ex = engine.run(a.id, { msg: { payload: a.payload === undefined ? null : a.payload }, why: 'KI' }); await Promise.race([ex.done, new Promise((r) => setTimeout(r, 15000))]); return { id: ex.id, status: ex.status, ms: ex.ms, errors: ex.errors }; } });
     api.mcp.tool({ name: 'flows_history', description: 'Flows: letzte Läufe (optional eines Flows) mit Fehlern; mit exec_id den Ablauf je Knoten.', readOnly: true, inputSchema: { type: 'object', properties: { flow: { type: 'string' }, exec_id: { type: 'string' } } },
-      run: (a) => { if (a.exec_id) { const e = engine.execById(a.exec_id); return e ? { id: e.id, status: e.status, errors: e.errors, trace: e.trace.map((t) => ({ node: t.name, ms: t.ms, in: t.in, out: t.out, err: t.err })) } : 'nicht gefunden'; } return engine.history(a.flow, 20); } });
+      run: (a) => { if (a.exec_id) { const e = engine.execById(a.exec_id); return e ? { id: e.id, status: e.status, errors: e.errors, trace: e.trace.map((t) => ({ node: t.name, ms: t.ms, in: redact(t.in), out: redact(t.out), err: t.err })) } : 'nicht gefunden'; } return engine.history(a.flow, 20); } });
   } catch (e) { api.log('warn', 'KI-Werkzeuge nicht registriert: ' + e.message); }
 
   return {

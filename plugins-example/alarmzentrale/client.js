@@ -55,7 +55,7 @@
         M.bypass && M.bypass.length ? h('div', { class: 'hint', style: 'margin-top:6px' }, 'Umgangen (beim Scharfschalten offen): ' + M.bypass.map((id) => ((M.cfg.sensors.find((s) => s.id === id)) || {}).name || id).join(', ')) : null,
         !M.cfg.sensors.length ? h('div', { class: 'hint', style: 'margin-top:8px' }, 'Noch nicht eingerichtet: Einstellungen → Erweiterungen → Plugins → Alarmzentrale → ⚙ Einstellungen') : null),
       keypad,
-      h('div', { class: 'card', style: 'padding:12px;margin-top:16px' }, h('div', { class: 'row sb' }, h('b', {}, '📜 Protokoll'), h('button', { class: 'sm', onclick: () => apply(call('DELETE', 'events')) }, 'Leeren')),
+      h('div', { class: 'card', style: 'padding:12px;margin-top:16px' }, h('div', { class: 'row sb' }, h('b', {}, '📜 Protokoll'), h('button', { class: 'sm', onclick: () => { const pin = code; code = ''; drawDisplay(); apply(call('POST', 'events-clear', { pin })); } }, 'Leeren')),
         M.events.length ? M.events.map((e) => h('div', { style: 'padding:4px 0;border-top:1px solid var(--line)' }, h('span', { class: 'hint' }, time(e.t) + '  '), h('span', { style: e.level === 'alarm' ? 'color:var(--bad);font-weight:700' : e.level === 'warn' ? 'color:var(--on)' : '' }, e.text))) : h('div', { class: 'empty' }, 'Noch keine Ereignisse.')));
     drawDisplay();
     clearInterval(tick);
@@ -91,7 +91,8 @@
       const draft = JSON.parse(JSON.stringify({ sensors: c.sensors, sirens: c.sirens, lights: c.lights, exitDelay: c.exitDelay, entryDelay: c.entryDelay, sirenSeconds: c.sirenSeconds, notify: c.notify }));
       const toggleId = (arr, id, on) => { const i = arr.indexOf(id); if (on && i < 0) arr.push(id); if (!on && i >= 0) arr.splice(i, 1); };
       const newPin = h('input', { type: 'password', inputmode: 'numeric', placeholder: c.hasPin ? 'neuen PIN setzen' : 'PIN setzen (optional, 4–12 Ziffern)', style: 'width:100%', autocomplete: 'new-password' });
-      const save = (extra) => call('POST', 'config', { ...draft, ...extra }).then((r) => { toast('Gespeichert'); take(r); R = r; return r; }).then(() => { fill(body); return HL._settings.get('alarmzentrale').render(body); }).catch(fail);
+      const curPin = h('input', { type: 'password', inputmode: 'numeric', placeholder: 'aktueller PIN (zum Speichern nötig)', style: 'width:100%', autocomplete: 'off' });
+      const save = (extra) => call('POST', 'config', { ...draft, pin: curPin.value, ...extra }).then((r) => { toast('Gespeichert'); take(r); R = r; return r; }).then(() => { fill(body); return HL._settings.get('alarmzentrale').render(body); }).catch(fail);
 
       const view = () => {
         const byId = new Map(draft.sensors.map((s) => [s.id, s]));
@@ -119,6 +120,7 @@
           h('h2', {}, '⏱ Zeiten & Sicherheit'),
           num('exitDelay', 'Ausgangsverzögerung', 's (nur „Abwesend“)'), num('entryDelay', 'Eingangsverzögerung', 's (nur bei „verzögert“)'), num('sirenSeconds', 'Sirenendauer', 's (0 = bis Unscharf)'),
           h('label', { style: 'display:block;margin:8px 0' }, h('input', { type: 'checkbox', checked: draft.notify, onchange: (e) => { draft.notify = e.target.checked; } }), ' Benachrichtigung bei Alarm (Einstellungen → Benachrichtigung)'),
+          c.hasPin ? h('div', { style: 'margin-top:8px' }, curPin) : null,
           h('div', { style: 'margin-top:8px' }, newPin),
           c.hasPin ? h('div', { style: 'margin-top:6px' }, h('button', { class: 'sm', onclick: () => save({ removePin: true }) }, 'PIN entfernen')) : null,
           h('div', { class: 'hint' }, 'Der PIN schützt „Unscharf“ am Tastenfeld (5 Fehlversuche = 60 s Sperre). Geräte-Schalter und Automationen schalten ohne PIN.'),

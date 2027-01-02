@@ -1,7 +1,7 @@
 {
   "id": "flows",
   "name": "Flows",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Visueller Flow-Editor für komplexe Automationen: Knoten per Maus verbinden, Ausdrücke {{ }}, Verzweigungen, Schleifen, Warten auf Geräte, Fehlerbehandlung mit Wiederholung, Unterflows, Webhooks, MQTT, HTTP und Ausführungsverlauf. Erweiterbar durch eigene Knoten.",
   "author": "HomeLite",
   "icon": "🕸",
@@ -26,7 +26,7 @@
     }
   ],
   "style": "client.css",
-  "changelog": {
+  "changelog": { "1.0.3": "Sicherheit: „Löschen“ kann keine Programm-Grundfunktionen mehr entfernen, Passwörter werden der KI nicht mehr gezeigt, Webhook-Passwort nicht mehr in der Nachricht, „Aufteilen“ begrenzt.",
     "1.0.2": "Sicherheit (wichtig): Ausdrücke und Code konnten die abgeschottete Umgebung verlassen. Das Wort „import“ ist darin jetzt gesperrt, Nachläufer unterliegen dem Zeitlimit.", "1.0.0": "Erste Version: visueller Flow-Editor."
   }
 }

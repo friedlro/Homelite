@@ -1,7 +1,7 @@
 {
   "id": "claude",
   "name": "Claude-Assistent",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Chat mit Claude direkt in HomeLite über dein Claude-Abo (Claude Code, kein API-Schlüssel): Fragen zum System, Systemcheck (optional täglich), Automationen anlegen lassen. Neue Automationen bleiben immer ausgeschaltet, bis du sie aktivierst.",
   "author": "HomeLite",
   "icon": "🤖",
@@ -65,7 +65,7 @@
       "placeholder": "z. B. Wohnzimmerlicht heißt bei uns „Stehlampe“"
     }
   ],
-  "changelog": {
+  "changelog": { "1.1.1": "Sicherheit: ohne „Steuern“ kann der Assistent keine laufende Automation umschreiben.",
     "1.1.0": "Aktueller Stand."
   }
 }

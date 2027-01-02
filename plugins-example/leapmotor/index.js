@@ -66,7 +66,8 @@ module.exports = (api) => {
   function spawnProc() {
     if (proc) return;
     const bin = pythonBin();
-    const p = spawn(bin, [process.env.HOMELITE_LEAP_BRIDGE || path.join(__dirname, 'leap_bridge.py')], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const p = spawn(bin, [process.env.HOMELITE_LEAP_BRIDGE || path.join(__dirname, 'leap_bridge.py')], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, LEAPMOTOR_PIN_FILE: path.join(api.dataDir, 'gateway_pin.json') } });
+    p.stdin.on('error', () => {}); // beendete Brücke: kein Absturz durch EPIPE
     proc = p; stderr = [];
     readline.createInterface({ input: p.stdout }).on('line', (line) => {
       let m; try { m = JSON.parse(line); } catch { return; }

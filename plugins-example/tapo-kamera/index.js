@@ -19,7 +19,7 @@ module.exports = (api) => {
   const cfg = () => api.config() || {};
   const camOf = (id) => cams().find((c) => c.id === id);
   const R = (id) => { if (!rt.has(id)) rt.set(id, { online: false, err: '', info: null, urls: {}, profile: '', ptz: false, skew: 0, stop: false, events: {}, snap: null, snapT: 0, ff: null, liveUntil: 0, frame: null, frameT: 0, lastEvent: null }); return rt.get(id); };
-  const clean = (c, s) => String(s || '').split(c.pass || '\u0000').join('***');
+  const clean = (c, s) => String(s || '').split(c.pass || '\u0000').join('***').split(c.pass ? encodeURIComponent(c.pass) : '\u0000').join('***').replace(/(\w+:\/\/)[^\s/]*@/g, '$1***@');
 
   // ---------- SOAP ----------
   function post(url, xml, timeout = 8000) {

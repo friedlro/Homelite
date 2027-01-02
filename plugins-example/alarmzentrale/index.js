@@ -24,7 +24,7 @@ module.exports = (api) => {
   let events = api.kv.get('events') || [];
   let last = api.kv.get('last') || {}; // Sensor-ID -> letzte Auslösung (ms)
   const stopped = { v: false };
-  let fails = 0, lockUntil = 0;
+  let fails = 0, lockUntil = 0, locks = 0;
 
   const save = () => api.kv.set('cfg', cfg);
   const persist = () => api.kv.set('state', { mode: S.mode, since: S.since, by: S.by, trigger: S.trigger });
@@ -83,8 +83,13 @@ module.exports = (api) => {
   function arm(kind, by) {
     if (!['home', 'away'].includes(kind)) throw new Error('Modus: home oder away');
     if (!cfg.sensors.length) throw new Error('Noch keine Sensoren ausgewählt');
-    clear('exit'); clear('entry'); clear('siren');
     const mode = kind === 'home' ? 'armed_home' : 'armed_away';
+    // Erneutes Scharfschalten darf weder einen laufenden Alarm abbrechen noch Sensoren (neue Verzögerung) ausblenden
+    if (S.mode === 'pending' || S.mode === 'triggered') throw new Error('Alarm läuft – bitte erst unscharf schalten');
+    if (S.mode === mode || (S.mode === 'arming' && mode === 'armed_away')) return [];
+    // Zuhause → Abwesend überwacht mehr und bleibt erlaubt; abschwächen nur nach „Unscharf“
+    if (S.mode !== 'disarmed' && mode !== 'armed_away' && cfg.pinHash) throw new Error('Bitte erst unscharf schalten, dann den Modus wechseln');
+    clear('exit'); clear('entry'); clear('siren');
     bypass = new Set(cfg.sensors.filter((s) => armedIn(s, mode) && isOn(dev(s.id))).map((s) => s.id));
     const open = openSensors(mode);
     const after = () => {
@@ -183,19 +188,29 @@ module.exports = (api) => {
 
   api.route('GET', 'model', () => ({ ...model(), candidates: candidates(), actors: actors() }));
   api.route('POST', 'arm', ({ body }) => { const open = arm(body && body.mode, 'Oberfläche'); return { ...model(), open }; });
-  api.route('POST', 'disarm', async ({ body }) => {
+  // PIN-Prüfung mit wachsender Sperre (60 s, 2 min, 4 min … höchstens 1 h)
+  function needPin(pin, what) {
+    if (!cfg.pinHash) return;
     if (Date.now() < lockUntil) throw new Error(`Gesperrt – bitte ${Math.ceil((lockUntil - Date.now()) / 1000)} s warten`);
-    if (!pinOk(body && body.pin)) {
+    if (!pin) throw new Error(`Bitte den PIN eingeben (${what})`);
+    if (!pinOk(pin)) {
       fails += 1;
-      log('Unscharf-Versuch mit falschem PIN', 'warn');
-      if (fails >= 5) { fails = 0; lockUntil = Date.now() + 60000; say('Alarmzentrale', '5× falscher PIN am Tastenfeld – 60 s gesperrt'); log('Tastenfeld 60 s gesperrt', 'alarm'); throw new Error('5× falsch – 60 s gesperrt'); }
+      log(`${what}: falscher PIN`, 'warn');
+      if (fails >= 5) {
+        fails = 0; const s = Math.min(3600, 60 * 2 ** locks++); lockUntil = Date.now() + s * 1000;
+        say('Alarmzentrale', `5× falscher PIN – ${s} s gesperrt`); log(`PIN-Eingabe ${s} s gesperrt`, 'alarm'); throw new Error(`5× falsch – ${s} s gesperrt`);
+      }
       throw new Error('PIN falsch');
     }
-    fails = 0;
+    fails = 0; locks = 0;
+  }
+  api.route('POST', 'disarm', async ({ body }) => {
+    needPin(body && body.pin, 'Unscharf');
     await disarm('Oberfläche'); return model();
   });
   api.route('POST', 'config', ({ body }) => {
     const b = body || {};
+    needPin(b.pin, 'Einstellungen ändern');
     const ids = (a) => [...new Set((Array.isArray(a) ? a : []).map(String))].slice(0, 100);
     const num = (v, lo, hi, d) => { v = Number(v); return isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d; };
     const known = new Map(candidates().map((c) => [c.id, c.name]));
@@ -220,11 +235,11 @@ module.exports = (api) => {
     offs.test = api.after(() => { offs.test = null; act(cfg.sirens, 'off'); }, 3000);
     return { ok: true };
   });
-  api.route('DELETE', 'events', () => { events = []; api.kv.set('events', events); publish(); return model(); });
+  api.route('POST', 'events-clear', ({ body }) => { needPin(body && body.pin, 'Protokoll leeren'); events = []; api.kv.set('events', events); log('Protokoll geleert'); publish(); return model(); });
 
   api.mcp.tool({ name: 'alarm_status', description: 'Status der Alarmzentrale (unscharf/scharf/Alarm) und die letzten Ereignisse.', readOnly: true, inputSchema: { type: 'object', properties: {} }, run: () => ({ status: lbl(), seit: new Date(S.since).toISOString(), ausgeloest_durch: S.trigger || null, sensoren: cfg.sensors.map((s) => s.name), ereignisse: events.slice(0, 10) }) });
   api.mcp.tool({ name: 'alarm_scharf', description: 'Alarmanlage scharf schalten: mode = home (Zuhause, nur Außenhaut) oder away (Abwesend). Unscharf schalten ist aus Sicherheitsgründen nur in der Oberfläche möglich.', control: true,
-    inputSchema: { type: 'object', properties: { mode: { type: 'string', enum: ['home', 'away'] } }, required: ['mode'] }, run: ({ mode }) => { const open = arm(mode, 'KI-Zugriff'); return { ok: true, offene_sensoren: open }; } });
+    inputSchema: { type: 'object', properties: { mode: { type: 'string', enum: ['home', 'away'] } }, required: ['mode'] }, run: ({ mode }) => { if (mode === 'home' && (S.mode === 'armed_away' || S.mode === 'arming')) throw new Error('Von „Abwesend“ auf „Zuhause“ kann die KI nicht wechseln'); const open = arm(mode, 'KI-Zugriff'); return { ok: true, offene_sensoren: open }; } });
 
   ensureDevices();
   // Nach Neustart: Zustand wiederherstellen. Ein laufender Alarm/Verzögerung fällt auf „scharf“ zurück.

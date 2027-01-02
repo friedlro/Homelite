@@ -19,7 +19,13 @@ function setPath(o, p, v) {
   for (let i = 0; i < t.length - 1; i++) { if (x[t[i]] === null || typeof x[t[i]] !== 'object') x[t[i]] = typeof t[i + 1] === 'number' ? [] : {}; x = x[t[i]]; }
   x[t[t.length - 1]] = v;
 }
-function delPath(o, p) { const t = tokens(p); let x = o; for (let i = 0; i < t.length - 1; i++) { if (x === null || typeof x !== 'object') return; x = x[t[i]]; } if (x && typeof x === 'object') delete x[t[t.length - 1]]; }
+function delPath(o, p) {
+  const t = tokens(p);
+  if (t.some((k) => k === '__proto__' || k === 'constructor' || k === 'prototype')) throw new Error(`Ungültiger Pfad „${p}“`);
+  let x = o;
+  for (let i = 0; i < t.length - 1; i++) { if (x === null || typeof x !== 'object') return; x = x[t[i]]; }
+  if (x && typeof x === 'object') delete x[t[t.length - 1]];
+}
 
 const num = (x, d = 0) => { const n = Number(x); return x === '' || x === null || x === undefined || !isFinite(n) ? d : n; };
 const truthy = (v) => (typeof v === 'string' ? !/^(|0|false|off|nein|no|aus)$/i.test(v.trim()) : !!v);
@@ -185,7 +191,7 @@ add({
     if (!/^[a-z0-9][a-z0-9_\-/]{0,80}$/.test(p)) throw new Error('Webhook-Pfad ungültig (a–z, 0–9, - _ /)');
     c.hook(cfg.method || 'POST', p, async (req) => {
       if (cfg.secret && req.query.secret !== cfg.secret && req.headers['x-flow-secret'] !== cfg.secret) return { status: 401, body: { error: 'Passwort falsch' } };
-      const msg = { payload: req.body, topic: p, http: { method: req.method, query: req.query, headers: { 'content-type': req.headers['content-type'], 'user-agent': req.headers['user-agent'] }, ip: req.ip } };
+      const msg = { payload: req.body, topic: p, http: { method: req.method, query: Object.fromEntries(Object.entries(req.query || {}).filter(([k]) => k !== 'secret')), headers: { 'content-type': req.headers['content-type'], 'user-agent': req.headers['user-agent'] }, ip: req.ip } };
       const exec = c.emit(msg, { why: 'Webhook /' + p });
       if (cfg.respond === 'wait') return exec.respondP;
       return { status: 200, body: { ok: true, exec: exec.id } };
@@ -410,7 +416,9 @@ add({
     else if (typeof p === 'string') { items = p.split(String(c.cfg.sep ?? '\\n').replace(/\\n/g, '\n').replace(/\\t/g, '\t')).map((v) => ({ v })); type = 'string'; }
     else items = [{ v: p }];
     const id = uid();
-    const out = items.map((it, index) => { const m = { ...clone(msg), payload: it.v, parts: { id, index, count: items.length, type } }; if (it.key !== undefined) m.key = it.key; return m; });
+    if (items.length > 5000) throw new Error('Zu viele Elemente zum Aufteilen (max. 5000)');
+    const { payload: _all, ...rest } = msg; // die ganze Liste nicht in jede Teil-Nachricht kopieren
+    const out = items.map((it, index) => { const m = { ...clone(rest), payload: it.v, parts: { id, index, count: items.length, type } }; if (it.key !== undefined) m.key = it.key; return m; });
     if (c.cfg.sequential) { for (const m of out) await c.send(0, m); return null; }
     return [out];
   },

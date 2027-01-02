@@ -1,7 +1,7 @@
 {
   "id": "family-locator",
   "name": "Family Locator",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Familienortung mit der kostenlosen App OwnTracks: verschlüsselter Empfang (Webhook oder MQTT), Karte mit Akku, Tempo und Status, Fahrten mit Strecke, Ankunfts-/Verlassen-Meldungen über die HomeLite-Zonen, Funkloch-Erkennung und optionale Unfall-Abfrage. Pro Person entstehen Sensoren für Akku, Status und Tempo.",
   "author": "HomeLite",
   "icon": "👨‍👩‍👧",
@@ -33,7 +33,7 @@
     { "key": "crashWait", "label": "Unfall: Wartezeit auf Antwort (Sekunden)", "type": "number", "default": 60 },
     { "key": "baseUrl", "label": "Adresse von HomeLite von außen (für Links in Nachrichten)", "type": "text", "placeholder": "https://homelite.example.ts.net", "help": "Nur für den „Mir geht’s gut“-Link der Unfall-Abfrage nötig." }
   ],
-  "changelog": {
+  "changelog": { "1.0.1": "Sicherheit: Webhook-Adresse steht nicht mehr im Protokoll (bitte einmal neu erzeugen), Bestätigung der Unfall-Abfrage nur per Knopf, Koordinaten geprüft.",
     "1.0.0": "Erste Version: Empfang (HTTP/MQTT), Entschlüsselung, Karte, Fahrten, Sensoren, Funkloch-Erkennung, Unfall-Abfrage."
   }
 }

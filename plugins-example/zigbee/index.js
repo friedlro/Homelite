@@ -78,6 +78,7 @@ module.exports = (api) => {
     const py = hasVenv() ? vpy() : '';
     if (!py) { st = { ...st, state: 'noenv', msg: 'Python-Umgebung fehlt – „Installieren“ drücken' }; push(); return; }
     const p = spawn(py, [path.join(__dirname, 'bridge.py')], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONWARNINGS: 'ignore' } });
+    p.stdin.on('error', () => {}); // beendete Brücke: kein Absturz durch EPIPE
     proc = p; stopping = false; lastHealth = Date.now();
     try { fs.writeFileSync(path.join(ddir(), 'bridge.pid'), String(p.pid)); } catch { /* egal */ }
     rl = readline.createInterface({ input: p.stdout });
@@ -455,7 +456,7 @@ module.exports = (api) => {
         if (!hasVenv()) { const r = await run(sys, ['-m', 'venv', vdir()]); if (r.code !== 0) throw new Error('venv konnte nicht angelegt werden (Paket python3-venv installiert?)'); }
         const pip = [vpy(), '-m', 'pip', '--disable-pip-version-check'];
         const r1 = await run(pip[0], [...pip.slice(1), 'install', '--upgrade', 'pip', 'wheel']); if (r1.code !== 0) throw new Error('pip nicht aktualisierbar');
-        const r2 = await run(pip[0], [...pip.slice(1), 'install', '--upgrade', 'zigpy', 'bellows', 'zha', 'zha-quirks']);
+        const r2 = await run(pip[0], [...pip.slice(1), 'install', '--upgrade', 'zigpy==2.5.3', 'bellows==1.3.1', 'zha==2.6.0', 'zha-quirks==2.6.0']);
         if (r2.code !== 0) throw new Error('Installation der Pakete fehlgeschlagen (Internetzugang des Servers für pypi.org nötig)');
         const r3 = await run(vpy(), ['-c', 'import zha, zhaquirks, bellows, zigpy;print("OK")']); if (r3.code !== 0) throw new Error('Pakete lassen sich nicht importieren');
         inst.ok = true; inst.log.push('Fertig ✔'); pushEv('Python-Umgebung installiert/aktualisiert');
@@ -510,12 +511,12 @@ module.exports = (api) => {
     let e = -1; for (let i = buf.length - 22; i >= Math.max(0, buf.length - 70000); i--) if (buf.readUInt32LE(i) === 0x06054b50) { e = i; break; }
     if (e < 0) throw new Error('Keine gültige ZIP-Datei');
     const n = buf.readUInt16LE(e + 10); let p = buf.readUInt32LE(e + 16); const out = {};
-    for (let k = 0; k < n; k++) {
+    for (let k = 0; k < Math.min(n, 2000); k++) {
       if (buf.readUInt32LE(p) !== 0x02014b50) break;
       const meth = buf.readUInt16LE(p + 10), csz = buf.readUInt32LE(p + 20), nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), off = buf.readUInt32LE(p + 42);
       const name = buf.toString('utf8', p + 46, p + 46 + nl).replace(/^\.?\//, '');
       const lh = off, dstart = lh + 30 + buf.readUInt16LE(lh + 26) + buf.readUInt16LE(lh + 28), raw = buf.subarray(dstart, dstart + csz);
-      if (/(^|\/)(coordinator_backup\.json|configuration\.yaml|database\.db)$/.test(name) && !name.endsWith('/')) out[name.split('/').pop()] = meth === 0 ? raw : meth === 8 ? zlib.inflateRawSync(raw) : null;
+      if (/(^|\/)(coordinator_backup\.json|configuration\.yaml|database\.db)$/.test(name) && !name.endsWith('/')) out[name.split('/').pop()] = meth === 0 ? raw : meth === 8 ? zlib.inflateRawSync(raw, { maxOutputLength: 50e6 }) : null;
       p += 46 + nl + xl + cl;
     }
     return out;

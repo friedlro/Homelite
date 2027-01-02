@@ -4,7 +4,6 @@ const crypto = require('crypto');
 const P = require('./protocol');
 
 const API = 'https://tomons-app.licheng-tech.com/api/';
-const API_LEGACY = 'http://wan2.licheng-tech.com:5010/api/'; // ältere/zweite API-Adresse laut App-Programm – Versuch, falls die neue nur verschlüsselt antwortet
 const BROKER = 'mqtt://tomons-app.licheng-tech.com:1883';
 const GEARS = [6, 8, 10, 13, 16, 20, 24, 32];
 const ITEMS = [
@@ -30,17 +29,11 @@ module.exports = (api) => {
     const j = await r.json().catch(() => ({}));
     return { status: r.status, j };
   }
-  // Zwei zusätzliche, ungesicherte Versuche an unverschlüsselte MQTT-Zugangsdaten zu kommen (nur lesend, keine Geheimnisse preisgegeben):
-  // 1) eine zweite, ältere API-Adresse, die in der App-Datei steckt, 2) ein eigener Geräte-Endpunkt statt der allgemeinen Anmeldeantwort.
-  async function tryPlainSources(c, md5, id) {
-    try {
-      const { status, j } = await req('POST', 'auth/login', { account: c.email, password: md5, login_type: 'EMAIL' }, API_LEGACY);
-      const ui = (j && j.data && (j.data.userInfo || j.data.mqtt_credentials)) || null;
-      if (status === 200 && ui && typeof ui === 'object' && (ui.mqttUsername || ui.mqtt_username)) { lg('Zugangsdaten über die zweite API-Adresse erhalten'); return ui; }
-      lg(`Zweite API-Adresse: HTTP ${status}${j && j.data ? ' · Felder: ' + Object.keys(j.data).join(',') : ''}`);
-    } catch (e) { lg('Zweite API-Adresse nicht erreichbar: ' + clean(e.message)); }
+  // Zusätzlicher Versuch über einen eigenen Geräte-Endpunkt (nur HTTPS). Die frühere zweite Adresse lief unverschlüsselt
+  // (Passwort im Klartext, Antwort fälschbar) und wurde entfernt.
+  async function tryPlainSources(id) {
     if (id) try {
-      const { status, j } = await req('GET', `device/credentials?device_id=${id}`);
+      const { status, j } = await req('GET', `device/credentials?device_id=${encodeURIComponent(id)}`);
       const d = (j && j.data) || {};
       if (status === 200 && (d.mqttUsername || d.mqtt_username || d.username)) { lg('Zugangsdaten über device/credentials erhalten'); return d; }
       lg(`device/credentials: HTTP ${status}${d && typeof d === 'object' ? ' · Felder: ' + Object.keys(d).join(',') : ''}`);
@@ -158,8 +151,7 @@ module.exports = (api) => {
       dev = await pickDevice(); S.device = dev; ensureDevices();
       let user = m.user, pass = m.pass, host = m.host, port = m.port;
       if (!pass) {
-        const md5 = /^[0-9a-f]{32}$/i.test(c.password) ? c.password.toLowerCase() : crypto.createHash('md5').update(c.password).digest('hex');
-        const alt = await tryPlainSources(c, md5, dev.id);
+        const alt = await tryPlainSources(dev.id);
         if (alt) {
           const pick2 = (...ks) => { for (const k of ks) if (alt[k]) return alt[k]; return ''; };
           user = pick2('mqttUsername', 'mqtt_username', 'username') || user;
@@ -178,8 +170,10 @@ module.exports = (api) => {
         return;
       }
       if (mq) { try { mq.end(true); } catch { /* egal */ } }
-      const url = host ? `mqtt://${host.replace(/^\w+:\/\//, '')}:${port || 1883}` : BROKER;
-      if (url !== BROKER) lg('Broker aus der Anmeldung: ' + url.replace(/^mqtt:\/\//, ''));
+      // Verlangt die Cloud TLS, bleibt es dabei
+      const tls = /^(mqtts|ssl|tls):\/\//i.test(host) || port === 8883;
+      const url = host ? `${tls ? 'mqtts' : 'mqtt'}://${host.replace(/^\w+:\/\//, '')}:${port || (tls ? 8883 : 1883)}` : BROKER;
+      if (url !== BROKER) lg('Broker aus der Anmeldung: ' + url.replace(/^mqtts?:\/\//, ''));
       mq = mqtt.connect(url, { username: user, password: pass, clientId: 'homelite_' + crypto.randomBytes(4).toString('hex'), reconnectPeriod: 5000, keepalive: 60, connectTimeout: 15000 });
       mq.on('connect', () => { S.status = 'Verbunden'; S.err = ''; lg('Cloud verbunden'); mq.subscribe(`device/${dev.id}/#`); ask(); clearInterval(askT); askT = setInterval(ask, 30000); push(); });
       mq.on('close', () => { S.status = 'Getrennt'; push(); });
